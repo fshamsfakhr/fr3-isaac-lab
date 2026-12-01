@@ -1,0 +1,93 @@
+"""Find a stationary cup and move the finger target to a hover above its rim."""
+
+import numpy as np
+
+from cup_survey import MIN_Z, VERIFY_Z, Survey, bound_xy, confirmation_view, on_plate
+
+
+def limited(vector, length):
+    return vector * min(1., length / max(np.linalg.norm(vector), 1e-9))
+
+
+class CupApproach:
+    def __init__(self):
+        self.survey = Survey()
+        self.velocity = np.zeros(3)
+        self.command = None
+        self.stamp = None
+        self.forget()
+
+    def forget(self):
+        self.mode = "search"
+        self.previous = self.xy = None
+        self.last_seen = -np.inf
+        self.full_hits = 0
+
+    def needs_view(self, height):
+        return self.mode != "hold" and (self.full_hits < 3 or height > .30)
+
+    def observe(self, stamp, box, xy):
+        if box is None or xy is None or not on_plate(xy):
+            return
+        if stamp - self.last_seen > 1.2 and self.full_hits < 3:
+            self.forget()
+        if self.xy is not None and np.linalg.norm(xy - self.xy) > .035:
+            if self.full_hits >= 3:
+                return
+            self.forget()
+        self.previous, self.last_seen = box, stamp
+        margin = min(box.cx - box.width/2, 1 - box.cx - box.width/2,
+                     box.cy - box.height/2, 1 - box.cy - box.height/2)
+        # A clipped box can point the wrist toward the cup, but biases its center.
+        if margin > .012 and box.score >= .30:
+            self.full_hits += 1
+            weight = 1. / min(self.full_hits, 8)
+            self.xy = xy.copy() if self.full_hits == 1 else self.xy + weight * (xy - self.xy)
+        elif not self.full_hits:
+            self.xy = xy.copy() if self.xy is None else (self.xy + xy) / 2
+
+    def step(self, stamp, actual, marker, box, cup_xy, view_offset=None):
+        """Use world coordinates for the finger marker and the measured cup position."""
+        last, self.stamp = self.stamp, stamp
+        dt = min(stamp - last, .08) if last is not None else 0.
+        if last is not None and (stamp < last or stamp - last > .5):
+            self.forget()
+            self.velocity.fill(0.)
+            self.command = None
+            return actual.copy()
+        if self.needs_view(actual[2]):
+            self.observe(stamp, box, cup_xy)
+        if self.full_hits >= 3:
+            goal = np.r_[bound_xy(self.xy), MIN_Z]
+            if self.mode == "hold" or (np.linalg.norm(goal - actual) < .004
+                                      and np.linalg.norm(goal - marker) < .003):
+                self.mode = "hold"
+            else:
+                self.mode = "approach"
+            return self.advance(actual, marker, goal, .30, dt)
+        if self.xy is not None and stamp - self.last_seen < 1.2:
+            self.mode = "confirm"
+            goal = marker.copy()
+            if view_offset is not None:
+                goal[:2] = confirmation_view(self.xy, view_offset)
+                goal[2] = VERIFY_Z
+            return self.advance(actual, marker, goal, .26, dt)
+        self.forget()
+        return self.advance(actual, marker, self.survey.goal(actual), .28, dt)
+
+    def advance(self, actual, marker, goal, speed, dt):
+        # Integrate the last command; the ROS echo can be a camera frame behind.
+        if self.command is None or np.linalg.norm(marker - self.command) > .06:
+            self.command = marker.copy()
+            self.velocity.fill(0.)
+        delta = goal - self.command
+        # Brake as the remaining distance shrinks. Ramp changes in speed and direction.
+        braking_speed = np.sqrt(2 * .37 * np.linalg.norm(delta))
+        desired = limited(5.5 * delta, min(speed, braking_speed))
+        change = limited(desired - self.velocity, .60 * dt)
+        command = self.command + (self.velocity + .5 * change) * dt
+        self.velocity += change
+        command = actual + limited(command - actual, .045)
+        command[2] = max(command[2], min(marker[2], MIN_Z))
+        self.command = command
+        return command
