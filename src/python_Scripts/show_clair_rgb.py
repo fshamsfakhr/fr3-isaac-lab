@@ -78,13 +78,13 @@ def spin_with_window(node, window):
         window.close()
 
 
-def show_stream(topic, *, title="Clair RGB", annotate=None):
+def show_stream(topic, *, title="Clair RGB", annotate=None, node_name="show_clair_rgb"):
     bridge = CvBridge()
     window = desktop_window(title)
     if window is None:
         return
     rclpy.init()
-    node = rclpy.create_node("show_clair_rgb")
+    node = rclpy.create_node(node_name)
     try:
         def show(message):
             frame = bridge.imgmsg_to_cv2(message, desired_encoding="bgr8")

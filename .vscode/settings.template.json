@@ -1,0 +1,35 @@
+{
+    "python.envFile": "${workspaceFolder}/.vscode/ros.env",
+    "python.analysis.diagnosticMode": "workspace",
+    "python.analysis.typeCheckingMode": "off",
+    "python.analysis.autoImportCompletions": true,
+    "python.analysis.exclude": ["**/build/**", "**/install/**", "**/log/**", "**/__pycache__/**", "**/.isaac-python/**"],
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": ["src/python_Scripts/tests", "src/fr3_isaac/tests"],
+    "terminal.integrated.profiles.linux": {
+        "Project ROS 2 + YOLO": {
+            "path": "/bin/bash",
+            "args": ["--rcfile", "${workspaceFolder}/.vscode/ros.bash", "-i"]
+        }
+    },
+    "terminal.integrated.defaultProfile.linux": "Project ROS 2 + YOLO",
+    "ROS2.distro": "jazzy",
+    "ruff.importStrategy": "useBundled",
+    "ruff.lint.select": ["E9", "F63", "F7", "F82"],
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff"
+    },
+    "files.watcherExclude": {
+        "**/build/**": true,
+        "**/install/**": true,
+        "**/log/**": true,
+        "**/.isaac-python/**": true
+    },
+    "search.exclude": {
+        "**/build/**": true,
+        "**/install/**": true,
+        "**/log/**": true,
+        "**/.isaac-python/**": true
+    }
+}

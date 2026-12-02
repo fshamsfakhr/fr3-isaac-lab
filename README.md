@@ -1,71 +1,32 @@
-# AssistWare
+# SovereignCare Isaac
 
-Build once:
+FR3 simulation and Clair camera tools for Isaac Sim and ROS 2 Jazzy.
+
+## Build and launch
+
+Run from the repository root with Git LFS and Isaac Sim installed.
+
 ```bash
-sudo apt install git-lfs
-git lfs install
-cd ~/AssistWare
+source /opt/ros/jazzy/setup.bash
 git lfs pull
-source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install
-```
-
-In each ROS terminal:
-```bash
-source /opt/ros/jazzy/setup.bash
-source ~/AssistWare/install/setup.bash
-```
-
-Robot connection: enable FCI in Desk; keep this terminal open.
-```bash
-bash ~/AssistWare/src/hardware_bringup/scripts/start_robot.sh
-```
-
-Hardware in another terminal: saved camera calibration, no board needed.
-```bash
-ros2 launch hardware_bringup hardware.launch.py
-ros2 launch hardware_bringup hardware.launch.py robot_state:=false
-```
-
-After moving the camera, place the board at its same registered position/orientation. Keep still until `BOARD CALIBRATED`; then remove it if needed.
-```bash
-ros2 launch hardware_bringup hardware.launch.py recalibrate:=true
-```
-
-Simulation only; wait for `FR3 READY` and `SCENE OBJECTS READY`:
-```bash
-ros2 launch fr3_isaac fr3.launch.py
-```
-
-Select a different arm controller in the same launch:
-```bash
-ros2 launch fr3_isaac fr3.launch.py controller:=position
+source install/setup.bash
 ros2 launch fr3_isaac fr3.launch.py controller:=cartesian
 ```
-The default is `controller:=effort`. For Cartesian target following, wait for `TARGET FOLLOWING READY`, select **World → target**, press **W**, and drag its arrows. [FR3 simulation guide](src/fr3_isaac/README.md).
 
-F2G server in a separate terminal; wait for `READY`:
+Use `controller:=effort` (default) or `controller:=position` for joint control. See the [FR3 simulation guide](src/fr3_isaac/README.md) for launch options.
+
+## Run a tool
+
+With Isaac playing, open a second terminal at the repository root. Source ROS 2, then run the tool you need.
+
 ```bash
-bash ~/AssistWare/src/F2G/start_server.sh
+source /opt/ros/jazzy/setup.bash
+python3 src/python_Scripts/show_clair_rgb.py
+python3 src/python_Scripts/show_clair_edges.py  # Add --edges-only for black and white
+python3 src/python_Scripts/move_target.py      # Keyboard control
+~/yolo_home/.venv/bin/python src/python_Scripts/detect_tea_cup.py
+~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup.py
 ```
 
-Real camera with SAM masks and 6D boxes:
-```bash
-ros2 launch hardware_bringup hardware.launch.py f2g:=true segmenter:=sam
-```
-
-Then launch simulation with F2G. Optional: `segmenter:=yolo` or `segmenter:=sam`; draw cup/infuser boxes in both views.
-```bash
-ros2 launch fr3_isaac fr3.launch.py f2g:=true segmenter:=sam
-```
-
-Localisation in another ROS terminal (required for simulation mesh/grasp placement):
-```bash
-ros2 launch localisation localisation.launch.py type:=sim echo:=true
-```
-For the real camera:
-```bash
-ros2 launch localisation localisation.launch.py type:=real echo:=true
-```
-
-Ctrl+C stops each launch. Package READMEs contain standalone camera/mask commands.
+For keyboard control and cup tracking, use Cartesian mode and wait for `TARGET FOLLOWING READY`. The YOLO tools use `~/yolo_home/checkpoints/yolo26s.pt`.

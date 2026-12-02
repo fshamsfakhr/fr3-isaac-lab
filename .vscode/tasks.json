@@ -1,0 +1,13 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Refresh ROS and Isaac editor paths",
+            "type": "process",
+            "command": "/usr/bin/python3",
+            "args": ["${workspaceFolder}/.vscode/configure.py"],
+            "options": {"cwd": "${workspaceFolder}"},
+            "problemMatcher": []
+        }
+    ]
+}
