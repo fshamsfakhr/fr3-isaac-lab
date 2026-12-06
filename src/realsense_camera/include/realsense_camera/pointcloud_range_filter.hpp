@@ -1,12 +1,12 @@
-#ifndef CLAIR_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_
-#define CLAIR_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_
+#ifndef REALSENSE_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_
+#define REALSENSE_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_
 
 #include <cstdint>
 #include <string>
 
 #include "sensor_msgs/msg/point_cloud2.hpp"
 
-namespace clair_camera
+namespace realsense_camera
 {
 
 // Range is measured from the origin of input.header.frame_id. Input and output
@@ -19,6 +19,6 @@ bool filter_pointcloud_range(
   std::string & error,
   std::int64_t point_stride = 1);
 
-}  // namespace clair_camera
+}  // namespace realsense_camera
 
-#endif  // CLAIR_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_
+#endif  // REALSENSE_CAMERA__POINTCLOUD_RANGE_FILTER_HPP_

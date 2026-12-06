@@ -1,10 +1,8 @@
-# SovereignCare Isaac
+# FR3 Isaac Lab
 
-FR3 simulation and Clair camera tools for Isaac Sim and ROS 2 Jazzy.
+FR3 and RealSense tools for Isaac Sim and ROS 2 Jazzy. Requires Git LFS. Run from the repository root.
 
-## Build and launch
-
-Run from the repository root with Git LFS and Isaac Sim installed.
+## Launch
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -14,19 +12,27 @@ source install/setup.bash
 ros2 launch fr3_isaac fr3.launch.py controller:=cartesian
 ```
 
-Use `controller:=effort` (default) or `controller:=position` for joint control. See the [FR3 simulation guide](src/fr3_isaac/README.md) for launch options.
+Other controllers are `effort` (default) and `position`.
+Use `realsense_camera_pose:=optimal` to center the cup at the normal TCP hover. The default is `realsense_camera_pose:=current`. The legacy `clair_pose` selector also works.
 
-## Run a tool
+```bash
+ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal
+```
 
-With Isaac playing, open a second terminal at the repository root. Source ROS 2, then run the tool you need.
+## Tools
+
+With Isaac playing, open another terminal and run one tool.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-python3 src/python_Scripts/show_clair_rgb.py
-python3 src/python_Scripts/show_clair_edges.py  # Add --edges-only for black and white
-python3 src/python_Scripts/move_target.py      # Keyboard control
-~/yolo_home/.venv/bin/python src/python_Scripts/detect_tea_cup.py
-~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup.py
+python3 src/python_Scripts/move_target.py       # Keyboard control
+~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup_pose.py  # Approach + world XYZ
 ```
 
-For keyboard control and cup tracking, use Cartesian mode and wait for `TARGET FOLLOWING READY`. The YOLO tools use `~/yolo_home/checkpoints/yolo26s.pt`.
+Movement requires Cartesian mode and `TARGET FOLLOWING READY`. YOLO requires the venv above and `~/yolo_home/checkpoints/yolo26s.pt`.
+The pose tracker reads `/fr3_realsense_camera/color/image_raw` and fits the known cup body to the calibrated YOLO box. It shows the current estimate, running mean, and simulator ground truth in world metres and publishes the estimate on `/tea_cup/position`.
+With the pose tracker running, compare image-stamped estimates to the Isaac cup geometry in another ROS-sourced terminal.
+
+```bash
+python3 src/python_Scripts/check_tea_cup_position.py
+```

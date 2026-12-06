@@ -104,6 +104,7 @@ def _bringup(context):
             params_file = LaunchConfiguration("segmenter_params_file").perform(context)
             if params_file:
                 parameters.append(str(Path(params_file).expanduser().resolve(strict=True)))
+            # The optional F2G and segmenter packages own these topics and parameter names.
             parameters.append({
                 "camera_topic": "/f2g/camera/image_raw",
                 "clair_topic": "/f2g/clair/image_raw",
@@ -118,6 +119,12 @@ def _bringup(context):
     elif segmenter != "isaac":
         segmentation.append(LogInfo(msg="The segmenter option requires f2g:=true; segmentation is disabled."))
     cmd.extend([str(executable), "bringup", "--config", str(config), "--controller", controller])
+    realsense_camera_pose = LaunchConfiguration("realsense_camera_pose").perform(context)
+    if not f2g or realsense_camera_pose != "current":
+        share = Path(get_package_share_directory("fr3_isaac"))
+        pose_config = share / "config" / "realsense_camera_poses.yaml"
+        cmd.extend(["--realsense-camera-pose", realsense_camera_pose,
+                    "--realsense-camera-pose-config", str(pose_config)])
     if controller == "cartesian":
         cmd.extend(["--max-speed", LaunchConfiguration("max_speed").perform(context),
                     "--max-acceleration", LaunchConfiguration("max_acceleration").perform(context)])
@@ -166,6 +173,16 @@ def _forward_signal(context, process):
     return []
 
 
+def _apply_camera_pose_alias(context):
+    options = context.launch_configurations
+    if "clair_pose" not in options:
+        return
+    legacy_pose = options["clair_pose"]
+    if options.get("realsense_camera_pose", legacy_pose) != legacy_pose:
+        raise ValueError("Conflicting camera presets. Use matching realsense_camera_pose and clair_pose values.")
+    options["realsense_camera_pose"] = legacy_pose
+
+
 def generate_launch_description():
     share = Path(get_package_share_directory("fr3_isaac"))
     return LaunchDescription([
@@ -181,6 +198,16 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "scene", default_value="",
             description="Optional USD scene override; otherwise use the YAML scene.",
+        ),
+        # Resolve explicitly supplied names before either launch default is applied.
+        OpaqueFunction(function=_apply_camera_pose_alias),
+        DeclareLaunchArgument(
+            "realsense_camera_pose", default_value="current", choices=["current", "optimal"],
+            description="Select the RealSense wrist camera mount preset.",
+        ),
+        DeclareLaunchArgument(
+            "clair_pose", default_value=LaunchConfiguration("realsense_camera_pose"), choices=["current", "optimal"],
+            description="Legacy alias for realsense_camera_pose. If both are set, their values must match.",
         ),
         DeclareLaunchArgument(
             "object_pose_topic", default_value="",

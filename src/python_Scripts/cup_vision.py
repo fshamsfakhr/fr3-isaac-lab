@@ -1,9 +1,11 @@
-"""YOLO cup detection shared by the Clair viewer and visual servo."""
+"""YOLO cup detection and annotation for the RealSense visual servo."""
 
 from dataclasses import dataclass
 from math import hypot
 import os
 from pathlib import Path
+
+import cv2
 
 
 YOLO_ROOT = Path(os.environ.get("YOLO_ROOT", Path.home() / "yolo_home")).expanduser()
@@ -24,6 +26,20 @@ class Box:
     def area(self):
         return self.width * self.height
 
+    @property
+    def bounds(self):
+        half_width, half_height = self.width / 2, self.height / 2
+        return self.cx - half_width, self.cy - half_height, self.cx + half_width, self.cy + half_height
+
+    @property
+    def visible_sides(self):
+        left, top, right, bottom = self.bounds
+        return left > .012, top > .012, right < .988, bottom < .988
+
+    @property
+    def fully_visible(self):
+        return all(self.visible_sides)
+
 
 def select_cup(candidates, previous=None):
     if previous is None:
@@ -39,6 +55,22 @@ def select_cup(candidates, previous=None):
         if rank > best_rank:
             best, best_rank = box, rank
     return best
+
+
+def draw_box(frame, box, *, min_label_y=0):
+    if box is None:
+        return frame
+    h, w = frame.shape[:2]
+    x1, x2 = (round(w * (box.cx + sign * box.width / 2)) for sign in (-1, 1))
+    y1, y2 = (round(h * (box.cy + sign * box.height / 2)) for sign in (-1, 1))
+    if not frame.flags.writeable:
+        frame = frame.copy()
+    color = (0, 255, 0)
+    cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+    label_y = y1 - 6 if y1 >= 22 else y1 + 20
+    cv2.putText(frame, f"tea_cup {box.score:.2f}", (x1, max(min_label_y, label_y)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
+    return frame
 
 
 class CupDetector:

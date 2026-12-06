@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Survey the table with Clair, then hover the FR3 fingers over the stationary cup."""
+"""Shared RealSense visual servo and lifecycle for the cup-position tracker."""
 
 import argparse
 import time
@@ -13,27 +12,28 @@ from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from rclpy.utilities import remove_ros_args
 
-from cup_approach import CupApproach
-from cup_camera import ClairCamera, seconds
+from cup_approach import CupApproach, verification_view
+from cup_camera import RealSenseCamera, seconds
 from cup_survey import cup_world_xy, marker_position
 from cup_vision import CupDetector
-from detect_tea_cup import draw_box
-from show_clair_rgb import desktop_window, spin_with_window
+from rgb_window import desktop_window, spin_with_window
 
 
 class CupTracker(Node):
+    node_name = "cup_tracker"
+
     def __init__(self, detector, window=None):
-        super().__init__("track_tea_cup")
+        super().__init__(self.node_name)
         self.detector, self.control, self.bridge = detector, CupApproach(), CvBridge()
         self.window = window
-        self.camera = ClairCamera(self, self.image)
+        self.camera = RealSenseCamera(self, self.image)
         self.tcp = self.marker = self.actual = self.last_command = None
         self.last_tcp = 0.
         self.pub = self.create_publisher(PoseStamped, "/target_following/set_target", 1)
         self.create_subscription(PoseStamped, "/target_following/target_pose", lambda m: setattr(self, "marker", m), 1)
         self.create_subscription(PoseStamped, "/fr3/cartesian_impedance/current_pose", self.on_tcp, 1)
         self.create_timer(.20, self.watchdog)
-        self.get_logger().info("Waiting for Clair RGB, calibration, camera TF and the Cartesian target.")
+        self.get_logger().info("Waiting for RealSense RGB, calibration, camera TF and the Cartesian target.")
 
     def on_tcp(self, msg):
         self.tcp, self.last_tcp = msg, time.monotonic()
@@ -57,6 +57,9 @@ class CupTracker(Node):
             self.stop_motion()
             self.get_logger().warning("Holding position while waiting for fresh camera and arm data.")
 
+    def on_frame(self, message, frame, box):
+        raise NotImplementedError("Cup trackers must handle each RealSense RGB frame.")
+
     def image(self, msg):
         stamp = seconds(msg.header)
         last = self.control.stamp
@@ -66,35 +69,36 @@ class CupTracker(Node):
         ready = self.marker is not None and self.tcp is not None and self.pub.get_subscription_count() > 0
         fresh = ready and all(abs(stamp - seconds(m.header)) <= .15 for m in (self.marker, self.tcp))
         tf = self.camera.transform_for(msg) if fresh and stamp != last else None
-        box = None
         tracking = tf is not None and self.control.needs_view(self.actual[2])
-        if self.window is not None or tracking:
-            frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
-            box = self.detector.detect(frame, self.control.previous if tracking else None)
-            if self.window is not None:
-                self.window.show(draw_box(frame, box))
+        frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+        box = self.detector.detect(frame, self.control.previous if tracking else None)
+        observed_xy = self.on_frame(msg, frame, box)
         if tf is None or time.monotonic() - self.last_tcp > .6:
             return
-        xy = cup_world_xy(box, self.camera.info, tf) if tracking and box else None
-        lens = tf.translation
+        xy = observed_xy if tracking and observed_xy is not None else (
+            cup_world_xy(box, self.camera.info, tf) if tracking and box else None)
+        self.control.survey.calibrate(self.actual, self.camera.info, tf)
+        candidate = self.control.xy if self.control.xy is not None else xy
+        offset, height = verification_view(self.actual, self.camera.info, tf, candidate)
+        tcp = self.tcp.pose.position
         p = self.marker.pose.position
         mode = self.control.mode if last is not None else None
         goal = self.control.step(stamp, self.actual, np.array([p.x, p.y, p.z]), box, xy,
-                                 self.actual[:2] - [lens.x, lens.y])
+                                 offset, self.actual[:2] - [tcp.x, tcp.y], height)
         self.send(goal)
         self.last_command = time.monotonic()
         if mode != self.control.mode:
             self.get_logger().info(f"{self.control.mode.upper()}  target Z {goal[2]:.3f} m")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--no-display", action="store_true", help="Run without the Clair RGB/YOLO window.")
+def run_tracker(tracker_type, *, description, title):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--no-display", action="store_true", help="Run without the RealSense RGB/YOLO window.")
     args = parser.parse_args(remove_ros_args()[1:])
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     detector = CupDetector(confidence=.30)
-    window = None if args.no_display else desktop_window("Clair RGB | YOLO cup")
-    node = CupTracker(detector, window)
+    window = None if args.no_display else desktop_window(title)
+    node = tracker_type(detector, window)
     try:
         spin_with_window(node, window)
     except (KeyboardInterrupt, ExternalShutdownException):
@@ -103,7 +107,3 @@ def main():
         node.stop_motion()
         node.destroy_node()
         rclpy.try_shutdown()
-
-
-if __name__ == "__main__":
-    main()

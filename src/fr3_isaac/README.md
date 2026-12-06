@@ -3,7 +3,7 @@
 Build and source the simulation package:
 
 ```bash
-cd ~/AssistWare
+cd ~/fr3-isaac-lab
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install --packages-up-to fr3_isaac
 source install/setup.bash
@@ -19,6 +19,11 @@ ros2 launch fr3_isaac fr3.launch.py controller:=cartesian  # Drag a target with 
 
 Effort and position modes start from the pose saved in the scene. Both ROS cameras
 start in all three modes. Cartesian target following and `f2g:=true` run separately.
+
+The wrist RealSense publishes color and depth on `/fr3_realsense_camera/color` and
+`/fr3_realsense_camera/depth`. Use `realsense_camera_pose:=optimal` to aim its
+optical axis at the cup rim at the standard TCP hover. The default `current`
+preset uses the original wrist mount.
 
 ## Cartesian target following
 

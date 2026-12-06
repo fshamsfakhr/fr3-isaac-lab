@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(clair_camera)
+project(realsense_camera)
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)

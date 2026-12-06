@@ -6,13 +6,13 @@
 #include <string>
 #include <vector>
 
-#include "clair_camera/pointcloud_range_filter.hpp"
+#include "realsense_camera/pointcloud_range_filter.hpp"
 #include "rcl_interfaces/msg/parameter_descriptor.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
 
-namespace clair_camera
+namespace realsense_camera
 {
 
 class PointCloudRangeFilter final : public rclcpp::Node
@@ -105,13 +105,13 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr subscription_;
 };
 
-}  // namespace clair_camera
+}  // namespace realsense_camera
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   try {
-    rclcpp::spin(std::make_shared<clair_camera::PointCloudRangeFilter>());
+    rclcpp::spin(std::make_shared<realsense_camera::PointCloudRangeFilter>());
   } catch (const std::exception & error) {
     RCLCPP_FATAL(rclcpp::get_logger("pointcloud_range_filter"), "%s", error.what());
     rclcpp::shutdown();

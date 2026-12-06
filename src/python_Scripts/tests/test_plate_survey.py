@@ -27,7 +27,7 @@ def test_empty_plate_repeats_four_interior_spots():
 
 def test_four_optical_views_include_plate_edges_and_center_at_rim_height():
     lens_xy = Survey().waypoints[:, :2] - [.058, 0.]
-    # Live 640×480 Clair calibration: image height runs along world X.
+    # Live 640×480 RealSense calibration: image height runs along world X.
     half_view = (SURVEY_Z + .1234 - .094) * np.array([240., 320.]) / 1194.26
     offsets = np.linspace(-PLATE_HALF_SIZE, PLATE_HALF_SIZE, 31)
     samples = PLATE_CENTER + np.array(np.meshgrid(offsets, offsets)).reshape(2, -1).T

@@ -28,14 +28,14 @@ TOPICS = (
     ("joints", "/fr3/joint_states", JointState),
     ("fixed_rgb", "/fr3_camera/color/image_raw", Image),
     ("fixed_info", "/fr3_camera/color/camera_info", CameraInfo),
-    ("clair_rgb", "/fr3_clair/camera/color/image_raw", Image),
-    ("clair_rgb_info", "/fr3_clair/camera/color/camera_info", CameraInfo),
-    ("clair_depth", "/fr3_clair/camera/depth/image_raw", Image),
-    ("clair_depth_info", "/fr3_clair/camera/depth/camera_info", CameraInfo),
-    ("clair_points", "/fr3_clair/camera/depth/points_raw", PointCloud2),
+    ("realsense_camera_rgb", "/fr3_realsense_camera/color/image_raw", Image),
+    ("realsense_camera_rgb_info", "/fr3_realsense_camera/color/camera_info", CameraInfo),
+    ("realsense_camera_depth", "/fr3_realsense_camera/depth/image_raw", Image),
+    ("realsense_camera_depth_info", "/fr3_realsense_camera/depth/camera_info", CameraInfo),
+    ("realsense_camera_points", "/fr3_realsense_camera/depth/points_raw", PointCloud2),
     ("tf", "/tf", TFMessage),
 )
-CAMERA_TOPICS = tuple(name for name, _, _ in TOPICS if name.startswith(("fixed_", "clair_")))
+CAMERA_TOPICS = tuple(name for name, _, _ in TOPICS if name.startswith(("fixed_", "realsense_camera_")))
 
 
 def xyz(message):
@@ -160,7 +160,7 @@ class IsaacCheck:
         if not self.latest["joints"].position or not np.isfinite(self.latest["joints"].position).all():
             raise AssertionError("Joint feedback is empty or non-finite")
         dimensions = {}
-        for name in ("fixed_rgb", "clair_rgb", "clair_depth", "clair_points"):
+        for name in ("fixed_rgb", "realsense_camera_rgb", "realsense_camera_depth", "realsense_camera_points"):
             image = self.latest[name]
             if image.width <= 0 or image.height <= 0:
                 raise AssertionError(f"Empty camera data: {name}")

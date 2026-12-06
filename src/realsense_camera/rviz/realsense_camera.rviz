@@ -5,9 +5,9 @@ Panels:
   Property Tree Widget:
     Expanded:
     - /Global Options1
-    - /Clair RGB1
-    - /Clair Depth1
-    - /Clair Point Cloud1
+    - /RealSense RGB1
+    - /RealSense Depth1
+    - /RealSense Point Cloud1
     - /TF1
     Splitter Ratio: 0.5
   Tree Height: 201
@@ -20,7 +20,7 @@ Panels:
   Experimental: false
   Name: Time
   SyncMode: 0
-  SyncSource: Clair Point Cloud
+  SyncSource: RealSense Point Cloud
 Visualization Manager:
   Class: ''
   Displays:
@@ -29,28 +29,28 @@ Visualization Manager:
     Max Value: 1
     Median window: 5
     Min Value: 0
-    Name: Clair RGB
+    Name: RealSense RGB
     Normalize Range: true
     Topic:
       Depth: 5
       Durability Policy: Volatile
       History Policy: Keep Last
       Reliability Policy: Best Effort
-      Value: /fr3_clair/camera/color/image_raw
+      Value: /fr3_realsense_camera/color/image_raw
     Value: true
   - Class: rviz_default_plugins/Image
     Enabled: true
     Max Value: 1
     Median window: 5
     Min Value: 0
-    Name: Clair Depth
+    Name: RealSense Depth
     Normalize Range: true
     Topic:
       Depth: 5
       Durability Policy: Volatile
       History Policy: Keep Last
       Reliability Policy: Best Effort
-      Value: /fr3_clair/camera/depth/image_raw
+      Value: /fr3_realsense_camera/depth/image_raw
     Value: true
   - Alpha: 1
     Autocompute Intensity Bounds: true
@@ -70,7 +70,7 @@ Visualization Manager:
     Max Intensity: 4096
     Min Color: 0; 0; 0
     Min Intensity: 0
-    Name: Clair Point Cloud
+    Name: RealSense Point Cloud
     Position Transformer: XYZ
     Selectable: true
     Size (Pixels): 1
@@ -81,7 +81,7 @@ Visualization Manager:
       Durability Policy: Volatile
       History Policy: Keep Last
       Reliability Policy: Best Effort
-      Value: /fr3_clair/camera/depth/points
+      Value: /fr3_realsense_camera/depth/points
     Use Fixed Frame: true
     Use rainbow: true
     Value: true
@@ -142,9 +142,9 @@ Visualization Manager:
       Yaw: 5.55
     Saved: null
 Window Geometry:
-  Clair Depth:
+  RealSense Depth:
     collapsed: false
-  Clair RGB:
+  RealSense RGB:
     collapsed: false
   Displays:
     collapsed: false

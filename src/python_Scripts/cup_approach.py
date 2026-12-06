@@ -2,11 +2,18 @@
 
 import numpy as np
 
-from cup_survey import MIN_Z, VERIFY_Z, Survey, bound_xy, confirmation_view, on_plate
+from cup_survey import MIN_Z, VERIFY_Z, Survey, bound_xy, confirmation_view, on_plate, view_offset
 
 
 def limited(vector, length):
     return vector * min(1., length / max(np.linalg.norm(vector), 1e-9))
+
+
+def verification_view(actual, info, transform, xy):
+    offset = view_offset(actual, info, transform, VERIFY_Z)
+    if xy is not None and offset is not None and np.linalg.norm(bound_xy(xy + offset) - xy - offset) > .02:
+        return view_offset(actual, info, transform, .20), .20
+    return offset, VERIFY_Z
 
 
 class CupApproach:
@@ -26,6 +33,11 @@ class CupApproach:
     def needs_view(self, height):
         return self.mode != "hold" and (self.full_hits < 3 or height > .30)
 
+    def refine_center(self, xy):
+        """Refine the hover target with a confirmed cup position."""
+        if self.full_hits >= 3 and np.linalg.norm(xy - self.xy) <= .035:
+            self.xy += .25 * (xy - self.xy)
+
     def observe(self, stamp, box, xy):
         if box is None or xy is None or not on_plate(xy):
             return
@@ -36,17 +48,15 @@ class CupApproach:
                 return
             self.forget()
         self.previous, self.last_seen = box, stamp
-        margin = min(box.cx - box.width/2, 1 - box.cx - box.width/2,
-                     box.cy - box.height/2, 1 - box.cy - box.height/2)
         # A clipped box can point the wrist toward the cup, but biases its center.
-        if margin > .012 and box.score >= .30:
+        if box.fully_visible and box.score >= .30:
             self.full_hits += 1
             weight = 1. / min(self.full_hits, 8)
             self.xy = xy.copy() if self.full_hits == 1 else self.xy + weight * (xy - self.xy)
         elif not self.full_hits:
             self.xy = xy.copy() if self.xy is None else (self.xy + xy) / 2
 
-    def step(self, stamp, actual, marker, box, cup_xy, view_offset=None):
+    def step(self, stamp, actual, marker, box, cup_xy, view_offset=None, tcp_offset=None, verify_height=VERIFY_Z):
         """Use world coordinates for the finger marker and the measured cup position."""
         last, self.stamp = self.stamp, stamp
         dt = min(stamp - last, .08) if last is not None else 0.
@@ -58,7 +68,8 @@ class CupApproach:
         if self.needs_view(actual[2]):
             self.observe(stamp, box, cup_xy)
         if self.full_hits >= 3:
-            goal = np.r_[bound_xy(self.xy), MIN_Z]
+            offset = np.zeros(2) if tcp_offset is None else tcp_offset
+            goal = np.r_[bound_xy(self.xy + offset), MIN_Z]
             if self.mode == "hold" or (np.linalg.norm(goal - actual) < .004
                                       and np.linalg.norm(goal - marker) < .003):
                 self.mode = "hold"
@@ -70,7 +81,7 @@ class CupApproach:
             goal = marker.copy()
             if view_offset is not None:
                 goal[:2] = confirmation_view(self.xy, view_offset)
-                goal[2] = VERIFY_Z
+                goal[2] = verify_height
             return self.advance(actual, marker, goal, .26, dt)
         self.forget()
         return self.advance(actual, marker, self.survey.goal(actual), .28, dt)

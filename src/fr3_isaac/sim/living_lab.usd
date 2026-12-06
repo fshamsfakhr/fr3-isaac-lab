@@ -64,7 +64,7 @@
     metersPerUnit = 1
     startTimeCode = 0
     subLayers = [
-        @clair_camera_ros.usda@,
+        @realsense_camera_ros.usda@,
         @fixed_camera_ros.usda@
     ]
     timeCodesPerSecond = 60

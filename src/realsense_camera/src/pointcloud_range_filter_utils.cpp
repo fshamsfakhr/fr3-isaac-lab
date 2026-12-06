@@ -1,4 +1,4 @@
-#include "clair_camera/pointcloud_range_filter.hpp"
+#include "realsense_camera/pointcloud_range_filter.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 
 #include "sensor_msgs/msg/point_field.hpp"
 
-namespace clair_camera
+namespace realsense_camera
 {
 namespace
 {
@@ -143,4 +143,4 @@ bool filter_pointcloud_range(
   return true;
 }
 
-}  // namespace clair_camera
+}  // namespace realsense_camera
