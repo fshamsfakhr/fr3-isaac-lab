@@ -38,14 +38,13 @@ cartesian_impedance:
   max_angular_speed: 0.5
 grasp_forces:
   tea_cup: 20.0
-  tea_infuser: 5.0
 scene_objects:
   rate_hz: 20.0
   pose_topic: /isaac_camera/object_poses
   paths:
   - /World/plate
-  - /World/tea_infuser
-  - /World/blue_ceramic_plate
+  - /World/red_apple
+  - /World/orange_fruit
   - /World/tea_cup
   - /World/release_tea_cup
-  - /World/release_tea_infuser
+  - /World/soap_dispenser

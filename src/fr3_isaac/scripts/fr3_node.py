@@ -29,9 +29,9 @@ GRIPPER_STOP_TOL = 0.005
 OWNER = "arm_cartesian_controller"
 PREFIX = NS + "/cartesian_impedance"
 ARM_CONTROLLERS = {"effort": "arm_controller", "position": "arm_position_controller", "cartesian": OWNER}
-GRASP_FORCE = {"tea_cup": 20., "tea_infuser": 5.}
-COLORS = {"plate": (.45, .45, .45), "tea_infuser": (.65, .68, .72),
-          "blue_ceramic_plate": (.05, .28, .80), "tea_cup": (.88, .86, .80)}
+GRASP_FORCE = {"tea_cup": 20.}
+COLORS = {"plate": (.45, .45, .45), "tea_cup": (.88, .86, .80),
+          "red_apple": (.82, .05, .03), "orange_fruit": (.98, .42, .04)}
 SETTINGS = {}
 CONTROLLER_CONFIG = None
 _attach_task = _attach_stage = _attachment = _cartesian = None
@@ -227,21 +227,14 @@ def get_obj_grasp_point(name, mesh_to_world, box_center, meters_per_unit=1.):
 
     mesh_to_world is the full USD row-vector affine matrix of meshes_0_,
     including imported/parent scale. box_center is already in world metres.
-    TCP Z always points down. Cup fingers close across the wall opposite its
-    handle; infuser fingers close perpendicular to its shaft. Other objects
-    use identity.
+    Cup fingers point down and close across the upper wall opposite the handle.
+    Other objects use their box centre and identity orientation.
     """
-    if name == 'tea_cup':
-        axis = np.array([.924402, 0., .381420])
-        # Upper wall opposite the handle: one finger inside, one outside.
-        # The hollow shell has a native rim height of 84.95 and wall radii
-        # about 34.4--39.8 here. Imported scale is applied below exactly once.
-        point = np.array([-9.00055, 78., 0.]) - 37.1*axis
-    elif name == 'tea_infuser':
-        point = [0., 86.97, 0.]  # Grip centre of the current native-Y asset.
-        axis = np.array([0., 1., 0.])
-    else:
+    if name != 'tea_cup':
         return np.r_[box_center, 0., 0., 0., 1.]
+    axis = np.array([.924402, 0., .381420])
+    # Upper wall opposite the handle, with one finger inside and one outside.
+    point = np.array([-9.00055, 78., 0.]) - 37.1*axis
     transform = np.asarray(mesh_to_world, dtype=float)
     if (transform.shape != (4, 4) or not np.isfinite(transform).all() or
             not math.isfinite(meters_per_unit) or meters_per_unit <= 0):
@@ -249,11 +242,9 @@ def get_obj_grasp_point(name, mesh_to_world, box_center, meters_per_unit=1.):
     position = (point @ transform[:3, :3] + transform[3, :3])*meters_per_unit
     direction = axis @ transform[:3, :3]
     if np.linalg.norm(direction[:2]) <= 1e-8*np.linalg.norm(direction):
-        # A vertical shaft has no XY heading; use a transverse object axis.
+        # Use a transverse axis if the radial direction becomes vertical.
         direction = transform[np.argmin(abs(axis)), :3]
-    yaw = math.atan2(direction[1], direction[0])
-    if name == 'tea_cup':
-        yaw += math.pi/2  # Closing Y follows the wall normal, not its tangent.
+    yaw = math.atan2(direction[1], direction[0]) + math.pi/2
     # Rz(yaw) Rx(pi): unit xyzw quaternion, with no variable roll or pitch.
     return np.r_[position, math.cos(yaw/2), math.sin(yaw/2), 0., 0.]
 
@@ -277,103 +268,6 @@ def place_object_geometry(name, mesh_to_object, box_center_object, object_pose):
     world[3, :3] = values[:3]
     center = np.asarray(box_center_object) @ world[:3, :3] + world[3, :3]
     return center, get_obj_grasp_point(name, np.asarray(mesh_to_object) @ world, center)
-
-def _intersects_box(triangles, half, margin):
-    """Vectorized triangle/box separating axes; triangles use the box frame."""
-    if not len(triangles):
-        return False
-    margin = np.broadcast_to(margin, (len(triangles),))
-    keep = np.all(triangles.min(axis=1) <= half + margin[:, None], axis=1) & np.all(
-        triangles.max(axis=1) >= -half - margin[:, None], axis=1)
-    triangles = triangles[keep]
-    margin = margin[keep]
-    if not len(triangles):
-        return False
-    edges = np.roll(triangles, -1, axis=1) - triangles
-    normals = np.cross(edges[:, 0], edges[:, 1])
-    axes = np.concatenate((normals[:, None, :], np.cross(
-        edges[:, :, None, :], np.eye(3)[None, None, :, :]).reshape(-1, 9, 3)), axis=1)
-    projection = np.einsum('ntj,naj->nat', triangles, axes)
-    radius = np.abs(axes) @ half + margin[:, None]*np.linalg.norm(axes, axis=2)
-    separated = np.any((projection.min(axis=2) > radius) |
-                       (projection.max(axis=2) < -radius), axis=1)
-    return bool(np.any(~separated))
-
-class GraspClearance:
-    def __init__(self, stage, robot_path='/World/fr3', margin=.001, other_margin=.008):
-        from pxr import Usd, UsdGeom
-
-        cache = UsdGeom.XformCache()
-        inverse = cache.GetLocalToWorldTransform(
-            stage.GetPrimAtPath(robot_path + '/fr3_hand_tcp')).GetInverse()
-        units = UsdGeom.GetStageMetersPerUnit(stage)
-        self.boxes = []
-        for name, sign in (('fr3_leftfinger', 1), ('fr3_rightfinger', -1)):
-            body = stage.GetPrimAtPath(robot_path + '/' + name)
-            # Undo current finger closure: planning always uses the 80 mm opening.
-            finger = cache.GetLocalToWorldTransform(body) * inverse
-            offset = np.array([0., sign*.04 - units*finger.ExtractTranslation()[1], 0.])
-            for prim in Usd.PrimRange(body):
-                if not prim.IsA(UsdGeom.Cube) or '/collisions/' not in str(prim.GetPath()):
-                    continue
-                transform = np.asarray(cache.GetLocalToWorldTransform(prim) * inverse)
-                rows = transform[:3, :3]
-                lengths = np.linalg.norm(rows, axis=1)
-                center = transform[3, :3]*units + offset
-                half = .5*UsdGeom.Cube(prim).GetSizeAttr().Get()*lengths*units
-                self.boxes.append((center, half, rows/lengths[:, None]))
-        self.margin = margin
-        # Inscribed eight-sided proxies can omit several mm of a curved rim.
-        # Keep the intended object's tighter opening usable by the open fingers.
-        self.other_margin = other_margin
-        self._message = None
-
-    def _update(self, message):
-        if message is self._message:
-            return
-        parts, owners = [], []
-        for marker in message.markers:
-            if marker.type != 11 or marker.action != 0:
-                continue
-            p, q, s = marker.pose.position, marker.pose.orientation, marker.scale
-            vertices = np.asarray([(v.x, v.y, v.z) for v in marker.points])
-            rotation = _rotation([q.x, q.y, q.z, q.w])
-            vertices = (vertices*[s.x, s.y, s.z]) @ rotation.T + [p.x, p.y, p.z]
-            parts.append(vertices.reshape(-1, 3, 3))
-            owners.extend([marker.ns] * (len(vertices)//3))
-        self.triangles = np.concatenate(parts) if parts else np.empty((0, 3, 3))
-        self.lower = self.triangles.min(axis=1)
-        self.upper = self.triangles.max(axis=1)
-        self.owners = np.asarray(owners)
-        self._message = message
-
-    def choose(self, name, pose, message):
-        """Keep cup fingers radial; allow alternate infuser yaws for clearance."""
-        if name not in ('tea_cup', 'tea_infuser'):
-            return pose
-        self._update(message)
-        pose = np.asarray(pose, dtype=float)
-        margins = np.where(self.owners == name, self.margin, self.other_margin)
-        angles = (0.,) if name == 'tea_cup' else (0., -math.pi/4, math.pi/4)
-        for angle in angles:
-            result = pose.copy()
-            x, y, z, w = pose[3:]
-            c, s = math.cos(angle/2), math.sin(angle/2)
-            result[3:] = [c*x-s*y, s*x+c*y, c*z+s*w, c*w-s*z]
-            rotation = _rotation(result[3:])
-            for center, half, axes in self.boxes:
-                origin = result[:3] + center @ rotation.T
-                world_axes = axes @ rotation.T
-                extent = np.abs(world_axes.T) @ half + max(self.margin, self.other_margin)
-                nearby = np.all(self.lower <= origin + extent, axis=1) & np.all(
-                    self.upper >= origin - extent, axis=1)
-                triangles = (self.triangles[nearby] - origin) @ world_axes.T
-                if _intersects_box(triangles, half, margins[nearby]):
-                    break
-            else:
-                return result
-        # Retain the requested geometric target when all three alternatives hit.
-        return pose
 
 def lathe(profile, sides=12):
     """Revolve a short (radius, height) profile around native Y, without zero-area faces."""
@@ -424,19 +318,6 @@ def abstract_object(name):
         radial = np.array([.924402, 0., .381420])
         handle = tube(path[:, :1]*radial + path[:, 1:]*np.array([0., 1., 0.]), 5.5, 3)
         return np.concatenate((body, handle)) + [-9.00055, 0., 0.]
-    if name == 'blue_ceramic_plate':
-        profile = [(0, -12.19), (16, -12.98), (48.5, 13.5), (16, -6.47), (0, -7.94393)]
-        mesh = lathe(profile, 8)[:, [0, 2, 1]] + [0., 48.97919, 0.]
-        return mesh.reshape(-1, 3, 3)[:, [0, 2, 1]].reshape(-1, 3)
-    if name == 'tea_infuser':
-        # Current native-Y asset: holder, thin stem and oval grip (60 triangles).
-        holder = lathe([(0, 0), (16.14074707, 1.5), (11.55, 16), (0, 25.25)], 8)
-        holder[:, 2] *= 16.15982056/16.14074707
-        stem = tube([[0, 24.5, 0], [0, 77.4, 0]], 1.10, 4)
-        grip = lathe([(0, 75.99688477), (5.293, 83.3),
-                      (5.293, 90.64), (0, 97.94311523)], 4)
-        grip[:, 2] *= 5.303/5.293
-        return np.concatenate((holder, stem, grip))
     return None
 
 def triangulate(counts, indices, holes=()):
@@ -773,17 +654,7 @@ class Gripper:
         tcp = stage.GetPrimAtPath(self.controller.robot_path + '/' + tcp_path)
         xforms = UsdGeom.XformCache()
         self.payload_offset = np.array(xforms.GetLocalToWorldTransform(tcp).GetInverse().Transform(center))
-        if name != 'tea_infuser':
-            return [0., 0., 0.]
-        # Keep the holder centre separate from the COM used for gravity support.
-        # Capture the measured grasp: visual import scales and finger offsets matter.
-        mesh = stage.GetPrimAtPath('/World/tea_infuser/meshes_0_')
-        world = np.asarray(xforms.GetLocalToWorldTransform(mesh))
-        holder = (np.array([0., 12.625, 0.]) @ world[:3, :3] +
-                  world[3, :3]) * UsdGeom.GetStageMetersPerUnit(stage)
-        pose = self.controller.view.get_link_transforms()[0, self.controller.tcp].astype(float)
-        delta, v, w = holder-pose[:3], -pose[3:6], pose[6]
-        return (delta + 2*np.cross(v, w*delta + np.cross(v, delta))).tolist()
+        return [0., 0., 0.]
 
     def payload_torque(self, pose, jacobian):
         # Support the external rigid object's weight at its captured COM offset.
@@ -1193,7 +1064,6 @@ class ScenePosePublisher:
             self._object_dimensions_pub = self._node.create_publisher(Float64MultiArray, "object_dimensions", 1)
             self._mesh_pub = self._node.create_publisher(MarkerArray, "object_meshes", 1)
             self._meshes = CollisionMeshes(self.stage)
-            self._grasp_clearance = GraspClearance(self.stage, SETTINGS["robot_prim_path"])
         except Exception:
             self.on_destroy()
             raise
@@ -1307,7 +1177,7 @@ class ScenePosePublisher:
                 root = self.stage.GetPrimAtPath(path)
                 inverse = xforms.GetLocalToWorldTransform(root).RemoveScaleShear().GetInverse()
                 source = self.stage.GetPrimAtPath(path.AppendChild('meshes_0_'))
-                if path.name in ('tea_cup', 'tea_infuser') and not source:
+                if path.name == 'tea_cup' and not source:
                     raise ValueError(f"Missing source mesh for grasp target {path}")
                 # Remove USD world placement, retaining all local model offsets
                 # and scale. The subscribed pose provides the new placement.
@@ -1335,13 +1205,6 @@ class ScenePosePublisher:
                 if marker.action == marker.DELETE:
                     marker.pose = self._Pose()
                     marker.pose.orientation.w = 1.
-            for path, grasp in zip(objects, grasps.poses):
-                p, q = grasp.position, grasp.orientation
-                if not math.isfinite(p.x):
-                    continue
-                target = self._grasp_clearance.choose(path.name,
-                    [p.x, p.y, p.z, q.x, q.y, q.z, q.w], meshes)
-                q.x, q.y, q.z, q.w = map(float, target[3:])
             # All arrays share the relationship order and are validated before publishing.
             self._object_box_pub.publish(boxes)
             self._grasp_pub.publish(grasps)

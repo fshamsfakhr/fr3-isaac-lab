@@ -29,7 +29,7 @@ class ScenePoseInputTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         patch.object(FR3, "time", SimpleNamespace(monotonic=lambda: self.now)).start()
         patch.dict(FR3.SETTINGS, {"scene_objects": {"paths": [
-            "/World/plate", "/World/tea_infuser", "/World/blue_ceramic_plate", "/World/tea_cup",
+            "/World/plate", "/World/red_apple", "/World/orange_fruit", "/World/tea_cup",
         ]}}, clear=True).start()
         self.publisher = FR3.ScenePosePublisher(stage=None)
         self.publisher._Pose = Pose

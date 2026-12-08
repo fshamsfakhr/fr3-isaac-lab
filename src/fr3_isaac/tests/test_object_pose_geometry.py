@@ -38,7 +38,7 @@ class ObjectPoseGeometryTests(unittest.TestCase):
         pose = np.r_[root[3, :3]*units, 0., 0., np.sin(yaw/2), np.cos(yaw/2)]
         expected_box = local_box @ root[:3, :3] + pose[:3]
 
-        for name in ("tea_cup", "tea_infuser", "plate"):
+        for name in ("tea_cup", "plate", "red_apple", "orange_fruit", "soap_dispenser"):
             with self.subTest(name=name):
                 box, grasp = fr3.place_object_geometry(name, local_mesh, local_box, pose)
                 legacy = fr3.get_obj_grasp_point(name, legacy_world, expected_box, units)

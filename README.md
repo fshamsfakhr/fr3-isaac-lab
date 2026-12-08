@@ -1,40 +1,40 @@
 # FR3 Isaac Lab
 
-FR3 and RealSense tools for Isaac Sim and ROS 2 Jazzy. Requires Git LFS. Run from the repository root.
+Real-time RGB-only object localisation and manipulation with the Franka FR3 in NVIDIA Isaac Sim, using known object geometry without depth images or point clouds.
 
-## Launch
+## Prerequisites
+
+Use Ubuntu 24.04 with an NVIDIA RTX GPU, ROS 2 Jazzy Desktop and Isaac Sim 6.1 standalone. Install Isaac in `~/isaacsim` or set `ISAAC_SIM_PATH`. The first launch downloads NVIDIA’s FR3 and D455 models. [ROS installation](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html) · [Isaac Sim installation](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/download.html)
+
+Install the build tools and YOLO environment once.
+
+```bash
+sudo apt install curl git-lfs ros-dev-tools python3-venv ros-jazzy-cv-bridge ros-jazzy-tf2-ros-py
+python3 -m venv --system-site-packages ~/yolo_home/.venv
+~/yolo_home/.venv/bin/pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+~/yolo_home/.venv/bin/pip install ultralytics==8.4.203 'numpy<2' opencv-python==4.11.0.86
+mkdir -p ~/yolo_home/checkpoints
+curl -fL https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt -o ~/yolo_home/checkpoints/yolo26s.pt
+```
+
+## Run
+
+From the repository root, fetch the scene assets, build and launch.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 git lfs pull
 colcon build --symlink-install
 source install/setup.bash
-ros2 launch fr3_isaac fr3.launch.py controller:=cartesian
+ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal
 ```
 
-Other controllers are `effort` (default) and `position`.
-The default wrist mount is `current`. Use `optimal` (also `optimal1`) to center the cup rim at the normal TCP hover. Use `optimal2` to add a second RealSense seated against the opposite side of the hand, with a wider view of the cup and handle.
-
-```bash
-ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal2
-```
-
-## Tools
-
-With Isaac playing, open another terminal and run one tool.
+The checkerboard holds a tea cup, red apple, orange and soap dispenser. After `TARGET FOLLOWING READY`, run one tool in a second terminal from the repository root.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-python3 src/python_Scripts/move_target.py       # Keyboard control
-~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup_pose.py  # Approach + world XYZ
-ros2 run rqt_image_view rqt_image_view /fr3_realsense_camera/color/image_raw  # First view (optimal)
-ros2 run rqt_image_view rqt_image_view /fr3_realsense_camera_lower/color/image_raw  # Second view (optimal2)
+~/yolo_home/.venv/bin/python src/python_Scripts/pick_tea_cup.py        # Track, grasp and lift
+# ~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup_pose.py  # Track and hover
 ```
 
-Movement requires Cartesian mode and `TARGET FOLLOWING READY`. YOLO requires the venv above and `~/yolo_home/checkpoints/yolo26s.pt`.
-The pose tracker reads `/fr3_realsense_camera/color/image_raw` and fits the known cup body to the calibrated YOLO box. It shows the current estimate, running mean, and simulator ground truth in world metres and publishes the estimate on `/tea_cup/position`.
-With the pose tracker running, compare image-stamped estimates to the Isaac cup geometry in another ROS-sourced terminal.
-
-```bash
-python3 src/python_Scripts/check_tea_cup_position.py
-```
+[Controller and camera options](src/fr3_isaac/README.md)

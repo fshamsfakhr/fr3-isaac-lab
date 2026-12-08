@@ -21,17 +21,11 @@
             string boundCamera = "/World/Camera"
         }
         dictionary metricsAssembler = {
-            dictionary "/World/blue_ceramic_plate" = {
-            }
             dictionary "/World/glass_tea_cup" = {
             }
             dictionary "/World/kitchen_island" = {
             }
             dictionary "/World/round_wooden_table_3d_model" = {
-            }
-            dictionary "/World/tea_infuser" = {
-            }
-            dictionary "/World/tea_infuser_3d_model" = {
             }
             dictionary "/World/white_ceramic_mug" = {
             }
@@ -387,43 +381,6 @@ def Xform "World"
         }
     }
 
-    def "blue_ceramic_plate" (
-        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysxRigidBodyAPI", "PhysicsMassAPI"]
-        displayName = "blue_ceramic_plate"
-        prepend payload = @assets/models/blue_ceramic_plate.usd@
-    )
-    {
-        vector3f physics:angularVelocity = (-0.05299358, -1.3112512, 0.0017980139)
-        bool physics:kinematicEnabled = 0
-        float physics:mass = 0.4
-        bool physics:rigidBodyEnabled = 1
-        vector3f physics:velocity = (-0.0007158303, 0.000029262781, -0.00003475627)
-        bool physxRigidBody:enableCCD = 1
-        int physxRigidBody:solverVelocityIterationCount = 4
-        quatf xformOp:orient = (0.7489725, -0.66195726, 0.022207819, 0.018964231)
-        double xformOp:rotateX:unitsResolve = 90
-        float3 xformOp:scale = (0.2, 0.2, 0.2)
-        double3 xformOp:scale:unitsResolve = (0.01, 0.01, 0.01)
-        double3 xformOp:translate = (0.5509408369867365, 0.0413563662711475, 0.011102174408732717)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
-
-        over "meshes_0_" (
-            delete apiSchemas = ["PhysicsMassAPI"]
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxConvexHullCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "convexHull"
-            bool physics:collisionEnabled = 0
-        }
-
-        def Xform "Collision" (
-            doc = "Hollow shell matching the visual plate curved floor, sloped walls and rim. Disable collision on meshes_0_ to keep the opening clear."
-            references = @assets/blue_ceramic_plate_collision.usda@
-        )
-        {
-        }
-    }
-
     def Mesh "plate" (
         prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
     )
@@ -466,44 +423,37 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 
-    def Mesh "release_tea_infuser"
-    {
-        float3[] extent = [(-0.001, -0.001, -0.001), (0.001, 0.001, 0.001)]
-        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
-        int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
-        point3f[] points = [(-0.001, -0.001, 0.001), (0.001, -0.001, 0.001), (-0.001, 0.001, 0.001), (0.001, 0.001, 0.001), (-0.001, -0.001, -0.001), (0.001, -0.001, -0.001), (-0.001, 0.001, -0.001), (0.001, 0.001, -0.001)]
-        uniform token subdivisionScheme = "none"
-        token visibility = "invisible"
-        double3 xformOp:translate = (0.36905, -0.06544, 0.1)
-        uniform token[] xformOpOrder = ["xformOp:translate"]
-    }
-
-    def "tea_infuser" (
-        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysxRigidBodyAPI"]
-        displayName = "tea_infuser_3d_model"
-        prepend payload = @assets/models/tea_infuser_3d_model.usd@
+    def "red_apple" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+        prepend payload = @assets/models/red_apple.usd@
     )
     {
-        vector3f physics:angularVelocity = (0.010850407, 0.08716345, -0.25617757)
-        bool physics:kinematicEnabled = 0
-        bool physics:rigidBodyEnabled = 1
-        vector3f physics:velocity = (0.00018801831, 0.00003191403, -0.000093471026)
-        bool physxRigidBody:enableCCD = 1
-        quatf xformOp:orient = (1, 0, 0, 0)
-        double xformOp:rotateX:unitsResolve = 90
-        float3 xformOp:scale = (0.13939875, 0.13923422, 0.17357014)
-        double3 xformOp:scale:unitsResolve = (0.01, 0.01, 0.01)
-        double3 xformOp:translate = (0.5558269065434961, 0.1295842908104604, 0.014411351739006269)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve"]
+        float physics:mass = 0.18
+        double3 xformOp:translate = (0.255, 0.08, 0.001824124182444122)
+        float3 xformOp:scale = (0.1, 0.1, 0.1)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
 
-        over "meshes_0_" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxConvexHullCollisionAPI", "PhysicsMeshCollisionAPI", "PhysicsMassAPI"]
-        )
-        {
-            uniform token physics:approximation = "convexHull"
-            bool physics:collisionEnabled = 1
-            float physics:mass = 0.05
-        }
+    def "orange_fruit" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+        prepend payload = @assets/models/orange_fruit.usd@
+    )
+    {
+        float physics:mass = 0.16
+        double3 xformOp:translate = (0.235, -0.18, 0.001824124182444122)
+        float3 xformOp:scale = (0.08, 0.08, 0.08)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def "soap_dispenser" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+        prepend payload = @assets/models/soap_dispenser.usd@
+    )
+    {
+        float physics:mass = 0.24
+        double3 xformOp:translate = (0.508, 0.07, 0.001824124182444122)
+        float3 xformOp:scale = (0.08, 0.08, 0.08)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
 
     def "kitchen_island" (
@@ -972,9 +922,10 @@ def Scope "ScenePosePublisher"
 {
     custom rel scenePoses:objects = [
         </World/plate>,
-        </World/tea_infuser>,
-        </World/blue_ceramic_plate>,
         </World/tea_cup>,
+        </World/red_apple>,
+        </World/orange_fruit>,
+        </World/soap_dispenser>,
     ]
     custom double scenePoses:rateHz = 20
 }
