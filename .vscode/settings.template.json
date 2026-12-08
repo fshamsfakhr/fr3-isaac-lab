@@ -4,9 +4,6 @@
     "python.analysis.typeCheckingMode": "off",
     "python.analysis.autoImportCompletions": true,
     "python.analysis.exclude": ["**/build/**", "**/install/**", "**/log/**", "**/__pycache__/**", "**/.isaac-python/**"],
-    "python.testing.pytestEnabled": true,
-    "python.testing.unittestEnabled": false,
-    "python.testing.pytestArgs": ["src/python_Scripts/tests", "src/fr3_isaac/tests"],
     "terminal.integrated.profiles.linux": {
         "Project ROS 2 + YOLO": {
             "path": "/bin/bash",

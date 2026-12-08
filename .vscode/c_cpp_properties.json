@@ -1,0 +1,21 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "browse.vc.db",
+        "limitSymbolsToIncludedHeaders": true,
+        "path": ["${workspaceFolder}/src/realsense_camera", "/opt/ros/jazzy/include"]
+      },
+      "includePath": [
+        "${workspaceFolder}/src/realsense_camera/include",
+        "/opt/ros/jazzy/include/**"
+      ],
+      "name": "ros2",
+      "intelliSenseMode": "gcc-x64",
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "gnu11",
+      "cppStandard": "c++17"
+    }
+  ],
+  "version": 4
+}

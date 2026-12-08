@@ -3,3 +3,12 @@
 /log/
 __pycache__/
 *.py[cod]
+
+# Local tests and practice files
+test/
+tests/
+/src/test_prac/
+test_*
+*_test.*
+*_tests.*
+.pytest_cache/

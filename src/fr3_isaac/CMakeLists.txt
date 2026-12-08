@@ -15,7 +15,7 @@ install(DIRECTORY launch config sim
 )
 install(FILES README.md DESTINATION share/${PROJECT_NAME})
 
-if(BUILD_TESTING)
+if(BUILD_TESTING AND IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests")
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(fr3_tests tests)
 endif()

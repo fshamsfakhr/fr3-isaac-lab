@@ -61,17 +61,3 @@ For scripts, publish `geometry_msgs/PoseStamped` to
 `/target_following/set_target` with `header.frame_id: world` and a position in
 metres (orientation is ignored). `/target_following/target_pose` reports the
 handle position; `/fr3/cartesian_impedance/current_pose` reports the actual TCP.
-
-Optional checks, from the repo root in a sourced terminal:
-
-```bash
-python3 -B -m unittest discover -s src/fr3_isaac/tests -v
-python3 -B src/fr3_isaac/tests/check_isaac.py
-python3 -B src/fr3_isaac/tests/check_response.py
-```
-
-The live checks move the target: the first checks XYZ moves and both cameras;
-the second checks slow/moderate tracking, speed saturation and rapid up/down
-reversals using the default limits. Keep the Cartesian launch running. Use
-Stop → Play first, then wait for READY. Add
-`--report path/to/report.json` to either live check to save its results.

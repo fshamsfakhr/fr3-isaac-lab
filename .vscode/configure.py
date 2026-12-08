@@ -87,7 +87,7 @@ def main():
     site_paths = json.loads(subprocess.check_output([
         str(args.python), "-c", "import json,site;print(json.dumps(site.getsitepackages()))"
     ], text=True))
-    extra = [str(analysis), *runtime_paths, str(ROOT / "src/fr3_isaac/tests"), *site_paths,
+    extra = [str(analysis), *runtime_paths, *site_paths,
              *[str(p) for p in needed]]
     path = VSCODE / "settings.json"
     settings = json.loads((VSCODE / "settings.template.json").read_text())

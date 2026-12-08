@@ -12,8 +12,8 @@ similarly named ROS packages from PyPI.
 New integrated terminals use the **Project ROS 2 + YOLO** profile, which sources
 ROS Jazzy and the built workspace, then activates the existing YOLO environment.
 The **Python: Current ROS/YOLO script** debug configuration uses the same
-interpreter and generated ROS environment. Tests are available in VS Code's
-Testing panel.
+interpreter and generated ROS environment. C++ IntelliSense keeps its symbol
+database in VS Code's workspace storage.
 
 Isaac's libraries are indexed for completion and navigation. Isaac scripts still
 run through the existing Isaac Sim launcher or inside the running application.
