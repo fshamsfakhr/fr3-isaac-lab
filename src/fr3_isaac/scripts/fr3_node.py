@@ -2013,13 +2013,13 @@ def _load_settings(config_path, scene_override=None):
 
 def _run_simulation(args):
     """Run Isaac's main loop and own all controller/publisher lifecycle hooks."""
-    from realsense_camera_mount import apply_realsense_camera_pose, load_realsense_camera_pose
+    from realsense_camera_mount import apply_realsense_camera_mounts, load_realsense_camera_mounts
 
     global carb, Gf, PhysicsSchemaTools, Sdf, Tf, Usd, UsdGeom, UsdPhysics, UsdUtils
     global _cartesian
     scene_path = _load_settings(args.config, args.scene)
     pose_config = args.realsense_camera_pose_config or _default_config().with_name("realsense_camera_poses.yaml")
-    camera_pose = load_realsense_camera_pose(pose_config, args.realsense_camera_pose)
+    camera_mounts = load_realsense_camera_mounts(pose_config, args.realsense_camera_pose)
     startup = SETTINGS["startup"]
     loaded = startup["active_controllers"] + startup["inactive_controllers"]
     # Cartesian following starts in effort mode, then uses the measured homing move.
@@ -2091,8 +2091,11 @@ def _run_simulation(args):
                 raise TimeoutError(f"Timed out loading scene assets: {scene_path}")
             simulation_app.update()
         stage = context.get_stage()
-        apply_realsense_camera_pose(stage, SETTINGS["robot_prim_path"],
-                                    args.realsense_camera_pose, camera_pose)
+        apply_realsense_camera_mounts(stage, SETTINGS["robot_prim_path"],
+                                      args.realsense_camera_pose, camera_mounts)
+        if args.realsense_camera_pose == "optimal2":
+            graph = _default_config().parents[1] / "sim" / "realsense_camera_lower_ros.usda"
+            stage.GetSessionLayer().subLayerPaths.insert(0, str(graph.resolve(strict=True)))
         for path in [SETTINGS["robot_prim_path"], *SETTINGS["scene_objects"]["paths"]]:
             if not stage.GetPrimAtPath(path).IsValid():
                 raise ValueError(f"Scene is missing required prim: {path}")
@@ -2168,7 +2171,8 @@ def main():
     bringup = sub.add_parser("bringup", help="Open Isaac Sim and start the complete FR3 scene")
     bringup.add_argument("--config", default=str(_default_config()), help="Bringup YAML path")
     bringup.add_argument("--scene", help="Override the configured USD scene")
-    bringup.add_argument("--realsense-camera-pose", choices=("current", "optimal"), default="current")
+    bringup.add_argument("--realsense-camera-pose", choices=("current", "optimal", "optimal1", "optimal2"),
+                         default="current")
     bringup.add_argument("--realsense-camera-pose-config",
                          help="Override the RealSense wrist mount presets YAML")
     bringup.add_argument("--object-pose-topic", help="World-frame object PoseArray for planning meshes and grasps")
@@ -2189,6 +2193,8 @@ def main():
     grip.add_argument("target", nargs="?", default="state", help="state, open, close, or opening in metres")
     grip.add_argument("--seconds", type=float, default=5., help="Minimum trajectory duration (at least 3 s)")
     args = parser.parse_args()
+    if args.command == "bringup" and args.realsense_camera_pose == "optimal1":
+        args.realsense_camera_pose = "optimal"
     if args.command == "gripper" and args.target != "state":
         try:
             args.target = gripper_target(args.target)

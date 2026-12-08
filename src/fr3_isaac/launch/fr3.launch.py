@@ -175,6 +175,9 @@ def _forward_signal(context, process):
 
 def _apply_camera_pose_alias(context):
     options = context.launch_configurations
+    for name in ("realsense_camera_pose", "clair_pose"):
+        if options.get(name) == "optimal1":
+            options[name] = "optimal"
     if "clair_pose" not in options:
         return
     legacy_pose = options["clair_pose"]
@@ -185,6 +188,7 @@ def _apply_camera_pose_alias(context):
 
 def generate_launch_description():
     share = Path(get_package_share_directory("fr3_isaac"))
+    camera_presets = ["current", "optimal", "optimal1", "optimal2"]
     return LaunchDescription([
         DeclareLaunchArgument(
             "isaac_sim_path",
@@ -202,11 +206,12 @@ def generate_launch_description():
         # Resolve explicitly supplied names before either launch default is applied.
         OpaqueFunction(function=_apply_camera_pose_alias),
         DeclareLaunchArgument(
-            "realsense_camera_pose", default_value="current", choices=["current", "optimal"],
-            description="Select the RealSense wrist camera mount preset.",
+            "realsense_camera_pose", default_value="current", choices=camera_presets,
+            description="Wrist mount. optimal (optimal1) centers the primary at hover. "
+                        "optimal2 adds a close-mounted opposing camera framing the whole cup.",
         ),
         DeclareLaunchArgument(
-            "clair_pose", default_value=LaunchConfiguration("realsense_camera_pose"), choices=["current", "optimal"],
+            "clair_pose", default_value=LaunchConfiguration("realsense_camera_pose"), choices=camera_presets,
             description="Legacy alias for realsense_camera_pose. If both are set, their values must match.",
         ),
         DeclareLaunchArgument(

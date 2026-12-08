@@ -2,16 +2,20 @@
 
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
 
-def load_realsense_camera_pose(config_path, preset):
-    with Path(config_path).expanduser().open() as stream:
-        presets = yaml.safe_load(stream)
-    if not isinstance(presets, dict) or not isinstance(presets.get(preset), dict):
-        raise ValueError(f"RealSense preset {preset!r} is missing from {config_path}")
-    pose = presets[preset]
+class CameraMount(NamedTuple):
+    translation: tuple
+    quaternion: tuple
+    horizontal_fov_deg: float | None
+
+
+def _read_pose(pose, preset):
+    if not isinstance(pose, dict):
+        raise ValueError(f"RealSense preset {preset!r} requires a mount pose")
     translation = pose.get("translation_m")
     quaternion = pose.get("quaternion_xyzw")
     for key, vector, length in (("translation_m", translation, 3), ("quaternion_xyzw", quaternion, 4)):
@@ -21,26 +25,62 @@ def load_realsense_camera_pose(config_path, preset):
     norm = math.hypot(*quaternion)
     if not math.isclose(norm, 1., abs_tol=1e-5):
         raise ValueError(f"RealSense preset {preset!r} requires a unit quaternion")
-    return tuple(translation), tuple(value / norm for value in quaternion)
+    fov = pose.get("horizontal_fov_deg")
+    if fov is not None and (type(fov) not in (int, float) or not 0 < fov < 180):
+        raise ValueError(f"RealSense preset {preset!r} requires horizontal_fov_deg between 0 and 180")
+    return CameraMount(tuple(translation), tuple(value / norm for value in quaternion), fov)
 
 
-def apply_realsense_camera_pose(stage, robot_path, preset, pose):
-    from pxr import Usd
+def load_realsense_camera_mounts(config_path, preset):
+    with Path(config_path).expanduser().open() as stream:
+        presets = yaml.safe_load(stream)
+    if not isinstance(presets, dict) or not isinstance(presets.get(preset), dict):
+        raise ValueError(f"RealSense preset {preset!r} is missing from {config_path}")
+    selected = presets[preset]
+    if preset == "optimal2":
+        return {"rsd455": _read_pose(selected.get("primary"), "optimal2.primary"),
+                "rsd455_2": _read_pose(selected.get("lower"), "optimal2.lower")}
+    return {"rsd455": _read_pose(selected, preset)}
 
-    mount_path = robot_path + "/fr3_hand/rsd455"
-    prim = stage.GetPrimAtPath(mount_path)
-    if not prim and preset == "current":
-        return  # Alternate scenes can omit the wrist sensor.
-    if not prim:
-        raise ValueError(f"The RealSense mount is missing from the scene at {mount_path}")
+
+def _set_mount_pose(prim, pose):
     translate = prim.GetAttribute("xformOp:translate")
     orient = prim.GetAttribute("xformOp:orient")
     old_translation, old_orientation = translate.Get(), orient.Get()
     if old_translation is None or old_orientation is None:
-        raise ValueError(f"Expected translation and orientation ops on the RealSense mount {mount_path}")
-    position, (x, y, z, w) = pose
+        raise ValueError(f"Expected translation and orientation ops on {prim.GetPath()}")
+    x, y, z, w = pose.quaternion
     quaternion = type(old_orientation)(w, type(old_orientation.GetImaginary())(x, y, z))
+    if not translate.Set(type(old_translation)(*pose.translation)) or not orient.Set(quaternion):
+        raise RuntimeError(f"Could not position the RealSense mount at {prim.GetPath()}")
+    if pose.horizontal_fov_deg is not None:
+        from pxr import UsdGeom
+
+        for name in ("Camera_OmniVision_OV9782_Color", "Camera_Pseudo_Depth"):
+            path = prim.GetPath().AppendPath("RSD455/" + name)
+            camera = UsdGeom.Camera.Get(prim.GetStage(), path)
+            if not camera:
+                raise ValueError(f"Missing RealSense camera at {path}")
+            aperture = camera.GetHorizontalApertureAttr().Get()
+            focal = aperture / (2 * math.tan(math.radians(pose.horizontal_fov_deg) / 2))
+            camera.GetFocalLengthAttr().Set(focal)
+
+
+def apply_realsense_camera_mounts(stage, robot_path, preset, mounts):
+    from pxr import Usd
+
+    hand_path = robot_path + "/fr3_hand/"
+    primary = stage.GetPrimAtPath(hand_path + "rsd455")
+    if not primary and preset == "current":
+        return  # Alternate scenes can omit the wrist sensor.
+    if not primary:
+        raise ValueError(f"The RealSense mount is missing from the scene at {hand_path}rsd455")
     with Usd.EditContext(stage, stage.GetSessionLayer()):
-        if not translate.Set(type(old_translation)(*position)) or not orient.Set(quaternion):
-            raise RuntimeError(f"Could not apply RealSense preset {preset!r} at {mount_path}")
-    print(f"REALSENSE CAMERA MOUNT: {preset} ({mount_path})", flush=True)
+        _set_mount_pose(primary, mounts["rsd455"])
+        if "rsd455_2" in mounts:
+            # Share the complete D455 assembly and the scene's optical calibration.
+            lower = stage.DefinePrim(hand_path + "rsd455_2", "Xform")
+            if not lower.GetReferences().AddInternalReference(primary.GetPath()):
+                raise RuntimeError(f"Could not reference the primary RealSense at {lower.GetPath()}")
+            _set_mount_pose(lower, mounts["rsd455_2"])
+    print(f"REALSENSE CAMERA MOUNT: {preset} ({', '.join(mounts)})", flush=True)

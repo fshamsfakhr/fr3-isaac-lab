@@ -13,10 +13,10 @@ ros2 launch fr3_isaac fr3.launch.py controller:=cartesian
 ```
 
 Other controllers are `effort` (default) and `position`.
-Use `realsense_camera_pose:=optimal` to center the cup at the normal TCP hover. The default is `realsense_camera_pose:=current`. The legacy `clair_pose` selector also works.
+The default wrist mount is `current`. Use `optimal` (also `optimal1`) to center the cup rim at the normal TCP hover. Use `optimal2` to add a second RealSense seated against the opposite side of the hand, with a wider view of the cup and handle.
 
 ```bash
-ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal
+ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal2
 ```
 
 ## Tools
@@ -27,6 +27,8 @@ With Isaac playing, open another terminal and run one tool.
 source /opt/ros/jazzy/setup.bash
 python3 src/python_Scripts/move_target.py       # Keyboard control
 ~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup_pose.py  # Approach + world XYZ
+ros2 run rqt_image_view rqt_image_view /fr3_realsense_camera/color/image_raw  # First view (optimal)
+ros2 run rqt_image_view rqt_image_view /fr3_realsense_camera_lower/color/image_raw  # Second view (optimal2)
 ```
 
 Movement requires Cartesian mode and `TARGET FOLLOWING READY`. YOLO requires the venv above and `~/yolo_home/checkpoints/yolo26s.pt`.

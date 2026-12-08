@@ -17,13 +17,19 @@ ros2 launch fr3_isaac fr3.launch.py controller:=position   # Joint position cont
 ros2 launch fr3_isaac fr3.launch.py controller:=cartesian  # Drag a target with Cartesian impedance
 ```
 
-Effort and position modes start from the pose saved in the scene. Both ROS cameras
-start in all three modes. Cartesian target following and `f2g:=true` run separately.
+Effort and position modes start from the pose saved in the scene. The fixed and primary wrist
+cameras start in all three modes. Cartesian target following and `f2g:=true` run separately.
 
 The wrist RealSense publishes color and depth on `/fr3_realsense_camera/color` and
 `/fr3_realsense_camera/depth`. Use `realsense_camera_pose:=optimal` to aim its
 optical axis at the cup rim at the standard TCP hover. The default `current`
-preset uses the original wrist mount.
+preset uses the original wrist mount. `optimal1` is an alias for `optimal`, and
+the legacy `clair_pose` argument accepts the same presets.
+With `realsense_camera_pose:=optimal2`, the second D455 sits against the opposite
+side of the hand, tilted 13.9° inward from the fingertip direction. At the 140 mm
+TCP hover its 55.5° horizontal field of view frames the cup body and handle.
+The primary camera centers the rim. The second camera publishes
+under `/fr3_realsense_camera_lower` with its own color and depth optical frames.
 
 ## Cartesian target following
 

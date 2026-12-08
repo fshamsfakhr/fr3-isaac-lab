@@ -38,8 +38,12 @@ def command(tmp_path, monkeypatch):
 @pytest.mark.parametrize("arguments, expected", [
     ({}, "current"),
     ({"realsense_camera_pose": "optimal"}, "optimal"),
+    ({"realsense_camera_pose": "optimal1"}, "optimal"),
+    ({"controller": "cartesian", "realsense_camera_pose": "optimal2"}, "optimal2"),
     ({"clair_pose": "current"}, "current"),
     ({"clair_pose": "optimal"}, "optimal"),
+    ({"clair_pose": "optimal2"}, "optimal2"),
+    ({"realsense_camera_pose": "optimal", "clair_pose": "optimal1"}, "optimal"),
     ({"realsense_camera_pose": "optimal", "clair_pose": "optimal"}, "optimal"),
 ])
 def test_camera_pose_reaches_isaac(command, arguments, expected):
@@ -47,7 +51,7 @@ def test_camera_pose_reaches_isaac(command, arguments, expected):
     assert args[args.index("--realsense-camera-pose") + 1] == expected
 
 
-@pytest.mark.parametrize("canonical, legacy", [("current", "optimal"), ("optimal", "current")])
+@pytest.mark.parametrize("canonical, legacy", [("current", "optimal"), ("optimal", "current"), ("optimal2", "optimal1")])
 def test_conflicting_alias_is_rejected(command, canonical, legacy):
     with pytest.raises(ValueError, match="Conflicting camera presets"):
         command(realsense_camera_pose=canonical, clair_pose=legacy)

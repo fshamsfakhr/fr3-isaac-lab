@@ -1,0 +1,113 @@
+#usda 1.0
+
+over "World"
+{
+    # Share the primary graph's resolution, ROS helpers and clock settings.
+    def OmniGraph "ROS_RealSenseCameraLowerRGBD" (
+        prepend references = </World/ROS_RealSenseCameraRGBD>
+    )
+    {
+        over "colorRender"
+        {
+            custom rel inputs:cameraPrim = </World/fr3/fr3_hand/rsd455_2/RSD455/Camera_OmniVision_OV9782_Color>
+        }
+        over "depthRender"
+        {
+            custom rel inputs:cameraPrim = </World/fr3/fr3_hand/rsd455_2/RSD455/Camera_Pseudo_Depth>
+        }
+        over "colorImage"
+        {
+            custom string inputs:nodeNamespace = "fr3_realsense_camera_lower/color"
+            custom string inputs:frameId = "fr3_realsense_camera_lower_color_optical_frame"
+        }
+        over "colorInfo"
+        {
+            custom string inputs:nodeNamespace = "fr3_realsense_camera_lower/color"
+            custom string inputs:frameId = "fr3_realsense_camera_lower_color_optical_frame"
+        }
+        over "depthImage"
+        {
+            custom string inputs:nodeNamespace = "fr3_realsense_camera_lower/depth"
+            custom string inputs:frameId = "fr3_realsense_camera_lower_depth_optical_frame"
+        }
+        over "depthInfo"
+        {
+            custom string inputs:nodeNamespace = "fr3_realsense_camera_lower/depth"
+            custom string inputs:frameId = "fr3_realsense_camera_lower_depth_optical_frame"
+        }
+        over "depthPoints"
+        {
+            custom string inputs:nodeNamespace = "fr3_realsense_camera_lower/depth"
+            custom string inputs:frameId = "fr3_realsense_camera_lower_depth_optical_frame"
+        }
+    }
+
+    over "fr3"
+    {
+        over "fr3_hand"
+        {
+            over "rsd455_2"
+            {
+                over "RSD455"
+                {
+                    custom string isaac:nameOverride = "fr3_realsense_camera_lower_link"
+                    over "Camera_OmniVision_OV9782_Color"
+                    {
+                        custom string isaac:nameOverride = "fr3_realsense_camera_lower_color_optical_frame"
+                    }
+                    over "Camera_Pseudo_Depth"
+                    {
+                        custom string isaac:nameOverride = "fr3_realsense_camera_lower_depth_optical_frame"
+                    }
+                }
+            }
+        }
+    }
+
+    over "ROS_RealSenseCameraTF"
+    {
+        def OmniGraphNode "ComputeLowerHousing" (
+            prepend references = </World/ROS_RealSenseCameraTF/Compute11>
+        )
+        {
+            uint inputs:execIn.connect = </World/ROS_RealSenseCameraTF/Tick.outputs:tick>
+            custom rel inputs:parentPrim = </World/fr3/fr3_hand>
+            custom rel inputs:targetPrims = </World/fr3/fr3_hand/rsd455_2/RSD455>
+        }
+        def OmniGraphNode "PublishLowerHousing" (
+            prepend references = </World/ROS_RealSenseCameraTF/Publish11>
+        )
+        {
+            uint inputs:execIn.connect = </World/ROS_RealSenseCameraTF/ComputeLowerHousing.outputs:execOut>
+            token[] inputs:childFrames.connect = </World/ROS_RealSenseCameraTF/ComputeLowerHousing.outputs:childFrames>
+            token[] inputs:parentFrames.connect = </World/ROS_RealSenseCameraTF/ComputeLowerHousing.outputs:parentFrames>
+            double3[] inputs:translations.connect = </World/ROS_RealSenseCameraTF/ComputeLowerHousing.outputs:translations>
+            double4[] inputs:orientations.connect = </World/ROS_RealSenseCameraTF/ComputeLowerHousing.outputs:orientations>
+            uint64 inputs:context.connect = </World/ROS_RealSenseCameraTF/Context.outputs:context>
+            double inputs:timeStamp.connect = </World/ROS_RealSenseCameraTF/Time.outputs:simulationTime>
+        }
+        def OmniGraphNode "ComputeLower" (
+            prepend references = </World/ROS_RealSenseCameraTF/Compute11>
+        )
+        {
+            uint inputs:execIn.connect = </World/ROS_RealSenseCameraTF/Tick.outputs:tick>
+            custom rel inputs:parentPrim = </World/fr3/fr3_hand/rsd455_2/RSD455>
+            custom rel inputs:targetPrims = [
+                </World/fr3/fr3_hand/rsd455_2/RSD455/Camera_OmniVision_OV9782_Color>,
+                </World/fr3/fr3_hand/rsd455_2/RSD455/Camera_Pseudo_Depth>,
+            ]
+        }
+        def OmniGraphNode "PublishLower" (
+            prepend references = </World/ROS_RealSenseCameraTF/Publish11>
+        )
+        {
+            uint inputs:execIn.connect = </World/ROS_RealSenseCameraTF/ComputeLower.outputs:execOut>
+            token[] inputs:childFrames.connect = </World/ROS_RealSenseCameraTF/ComputeLower.outputs:childFrames>
+            token[] inputs:parentFrames.connect = </World/ROS_RealSenseCameraTF/ComputeLower.outputs:parentFrames>
+            double3[] inputs:translations.connect = </World/ROS_RealSenseCameraTF/ComputeLower.outputs:translations>
+            double4[] inputs:orientations.connect = </World/ROS_RealSenseCameraTF/ComputeLower.outputs:orientations>
+            uint64 inputs:context.connect = </World/ROS_RealSenseCameraTF/Context.outputs:context>
+            double inputs:timeStamp.connect = </World/ROS_RealSenseCameraTF/Time.outputs:simulationTime>
+        }
+    }
+}
