@@ -2,24 +2,18 @@
 """Track and approach the tea cup, reporting its 3D center in world metres."""
 
 from collections import deque
+import time
 
-import cv2
 from geometry_msgs.msg import PointStamped
 import numpy as np
 
 from cup_box_position import cup_axis_xy
 from cup_camera import seconds
 from cup_ground_truth import CupGroundTruth
-from cup_survey import CUP_HEIGHT, PLATE_TOP_Z, on_plate
+from cup_survey import CUP_HEIGHT, MIN_Z, PLATE_TOP_Z, on_plate
 from cup_vision import draw_box
 from cup_tracker import CupTracker, run_tracker
-
-
-def position_label(caption, xyz):
-    if xyz is None:
-        return f"{caption} | Waiting for data"
-    x, y, z = xyz
-    return f"{caption} (world m)  X {x:.3f}  Y {y:.3f}  Z {z:.3f}"
+from rgb_window import draw_positions, position_label
 
 
 class CupPoseTracker(CupTracker):
@@ -30,7 +24,7 @@ class CupPoseTracker(CupTracker):
         self.position_pub = self.create_publisher(PointStamped, "/tea_cup/position", 1)
         self.hits = deque(maxlen=3)
         self.reference = CupGroundTruth(self) if window is not None else None
-        self.last_frame = None
+        self.last_frame = self.last_estimate = None
         self.mean, self.samples = np.zeros(3), 0
 
     def estimate(self, message, box):
@@ -67,12 +61,13 @@ class CupPoseTracker(CupTracker):
         if self.last_frame is not None and stamp < self.last_frame - .5:
             self.hits.clear()
             self.mean.fill(0.)
-            self.samples, self.last_frame = 0, None
+            self.samples, self.last_frame, self.last_estimate = 0, None, None
         xyz = None
         if self.last_frame is None or stamp > self.last_frame:
             self.last_frame = stamp
             xyz = self.estimate(message, box)
         if xyz is not None:
+            self.last_estimate = stamp, xyz
             self.samples += 1
             self.mean += (np.asarray(xyz) - self.mean) / self.samples
             self.publish_position(message.header, xyz)
@@ -83,24 +78,24 @@ class CupPoseTracker(CupTracker):
         if self.window is not None:
             truth = self.reference.recent_center(stamp)
             preview = draw_box(frame, box, min_label_y=46)
-            self.window.show(self.draw_positions(preview, xyz, truth))
+            average = self.mean if self.samples else None
+            self.window.show(draw_positions(preview, xyz, average, truth))
         return refined
 
-    def draw_positions(self, preview, xyz, truth):
-        if not preview.flags.writeable:
-            preview = preview.copy()
-        bottom = preview.shape[0] - 12
-        white, red = (255, 255, 255), (64, 64, 255)
-        average = self.mean if self.samples else None
-        labels = [(position_label("Ground truth", truth), 24, red),
-                  (position_label("Average", average), bottom, white)]
-        if xyz is not None:
-            labels.append((position_label("Current", xyz), bottom - 24, white))
-        for label, y, color in labels:
-            (width, height), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, .52, 1)
-            cv2.rectangle(preview, (5, y - height - 4), (width + 15, y + baseline), (18, 18, 18), -1)
-            cv2.putText(preview, label, (10, y), cv2.FONT_HERSHEY_SIMPLEX, .52, color, 1, cv2.LINE_AA)
-        return preview
+    def take_hover_estimate(self):
+        """Yield the stationary cup target once the measured arm reaches its hover."""
+        if self.control.mode != "hold" or self.last_command is None or self.last_estimate is None:
+            return None
+        stamp, xyz = self.last_estimate
+        p = self.tcp.pose.position
+        # The offset camera can lose sight during the final approach to a stationary cup.
+        age = seconds(self.tcp.header) - stamp
+        if (time.monotonic() - min(self.last_tcp, self.last_command) > .6 or not -.15 <= age <= 3.
+                or np.hypot(p.x - xyz[0], p.y - xyz[1]) > .003 or abs(self.actual[2] - MIN_Z) > .004):
+            return None
+        self.tracking_enabled = False
+        self.last_command = self.control.command = None
+        return xyz
 
 
 if __name__ == "__main__":

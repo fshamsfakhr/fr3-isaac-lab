@@ -26,6 +26,7 @@ class CupTracker(Node):
         super().__init__(self.node_name)
         self.detector, self.control, self.bridge = detector, CupApproach(), CvBridge()
         self.window = window
+        self.tracking_enabled = True
         self.camera = RealSenseCamera(self, self.image)
         self.tcp = self.marker = self.actual = self.last_command = None
         self.last_tcp = 0.
@@ -61,6 +62,8 @@ class CupTracker(Node):
         raise NotImplementedError("Cup trackers must handle each RealSense RGB frame.")
 
     def image(self, msg):
+        if not self.tracking_enabled:
+            return
         stamp = seconds(msg.header)
         last = self.control.stamp
         if last is not None and stamp < last - .5:

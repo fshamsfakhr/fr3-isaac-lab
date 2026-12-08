@@ -8,6 +8,29 @@ import numpy as np
 import rclpy
 
 
+def position_label(caption, xyz):
+    if xyz is None:
+        return f"{caption} | Waiting for data"
+    x, y, z = xyz
+    return f"{caption} (world m)  X {x:.3f}  Y {y:.3f}  Z {z:.3f}"
+
+
+def draw_positions(preview, xyz, average, truth):
+    if not preview.flags.writeable:
+        preview = preview.copy()
+    bottom = preview.shape[0] - 12
+    white, red = (255, 255, 255), (64, 64, 255)
+    labels = [(position_label("Ground truth", truth), 24, red),
+              (position_label("Average", average), bottom, white)]
+    if xyz is not None:
+        labels.append((position_label("Current", xyz), bottom - 24, white))
+    for label, y, color in labels:
+        (width, height), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, .52, 1)
+        cv2.rectangle(preview, (5, y - height - 4), (width + 15, y + baseline), (18, 18, 18), -1)
+        cv2.putText(preview, label, (10, y), cv2.FONT_HERSHEY_SIMPLEX, .52, color, 1, cv2.LINE_AA)
+    return preview
+
+
 class RGBWindow:
     def __init__(self, title):
         self.title = title
