@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track and approach the tea cup, reporting its 3D center in world metres."""
+"""Track and approach a selected tabletop object, reporting its center in world metres."""
 
 from collections import deque
 import time
@@ -7,23 +7,22 @@ import time
 from geometry_msgs.msg import PointStamped
 import numpy as np
 
-from cup_box_position import cup_axis_xy
-from cup_camera import seconds
-from cup_ground_truth import CupGroundTruth
-from cup_survey import CUP_HEIGHT, MIN_Z, PLATE_TOP_Z, on_plate
-from cup_vision import draw_box
-from cup_tracker import CupTracker, run_tracker
+from object_box_position import object_axis_xy, shell_geometry
+from object_camera import seconds
+from object_ground_truth import ObjectGroundTruth
+from object_survey import MIN_Z, on_plate
+from object_vision import draw_box
+from object_tracker import ObjectTracker, run_tracker
 from rgb_window import draw_positions, position_label
 
 
-class CupPoseTracker(CupTracker):
-    node_name = "track_tea_cup_pose"
-
-    def __init__(self, detector, window=None):
-        super().__init__(detector, window)
-        self.position_pub = self.create_publisher(PointStamped, "/tea_cup/position", 1)
+class ObjectPoseTracker(ObjectTracker):
+    def __init__(self, detector, window=None, *, target=None):
+        super().__init__(detector, window, target=target)
+        self.shell = shell_geometry(self.target)
+        self.position_pub = self.create_publisher(PointStamped, f"/{self.target.name}/position", 1)
         self.hits = deque(maxlen=3)
-        self.reference = CupGroundTruth(self) if window is not None else None
+        self.reference = ObjectGroundTruth(self, name=self.target.name) if window is not None else None
         self.last_frame = self.last_estimate = None
         self.mean, self.samples = np.zeros(3), 0
 
@@ -33,7 +32,7 @@ class CupPoseTracker(CupTracker):
         transform = self.camera.transform_for(message, exact=True)
         if transform is None:
             return None
-        xy = cup_axis_xy(box, self.camera.info, transform)
+        xy = object_axis_xy(box, self.camera.info, transform, *self.shell)
         if xy is None or not on_plate(xy):
             return None
         stamp = seconds(message.header)
@@ -46,7 +45,7 @@ class CupPoseTracker(CupTracker):
         if len(self.hits) < self.hits.maxlen:
             return None
         x, y = np.median([position for _, position in self.hits], axis=0)
-        return float(x), float(y), PLATE_TOP_Z + CUP_HEIGHT / 2
+        return float(x), float(y), self.target.plate_top_z_m + self.target.height_m / 2
 
     def publish_position(self, header, xyz):
         message = PointStamped()
@@ -54,7 +53,7 @@ class CupPoseTracker(CupTracker):
         message.header.frame_id = "world"
         message.point.x, message.point.y, message.point.z = xyz
         self.position_pub.publish(message)
-        self.get_logger().info(position_label("Cup", xyz), throttle_duration_sec=2.)
+        self.get_logger().info(position_label(self.target.name, xyz), throttle_duration_sec=2.)
 
     def on_frame(self, message, frame, box):
         stamp = seconds(message.header)
@@ -77,18 +76,18 @@ class CupPoseTracker(CupTracker):
             refined = None
         if self.window is not None:
             truth = self.reference.recent_center(stamp)
-            preview = draw_box(frame, box, min_label_y=46)
+            preview = draw_box(frame, box, label=self.target.name, min_label_y=46)
             average = self.mean if self.samples else None
             self.window.show(draw_positions(preview, xyz, average, truth))
         return refined
 
     def take_hover_estimate(self):
-        """Yield the stationary cup target once the measured arm reaches its hover."""
+        """Yield the stationary object target once the measured arm reaches its hover."""
         if self.control.mode != "hold" or self.last_command is None or self.last_estimate is None:
             return None
         stamp, xyz = self.last_estimate
         p = self.tcp.pose.position
-        # The offset camera can lose sight during the final approach to a stationary cup.
+        # The offset camera can lose sight during the final approach to a stationary object.
         age = seconds(self.tcp.header) - stamp
         if (time.monotonic() - min(self.last_tcp, self.last_command) > .6 or not -.15 <= age <= 3.
                 or np.hypot(p.x - xyz[0], p.y - xyz[1]) > .003 or abs(self.actual[2] - MIN_Z) > .004):
@@ -98,5 +97,9 @@ class CupPoseTracker(CupTracker):
         return xyz
 
 
+def main():
+    run_tracker(ObjectPoseTracker, description=__doc__, title="RealSense RGB | Track only | {name} position")
+
+
 if __name__ == "__main__":
-    run_tracker(CupPoseTracker, description=__doc__, title="RealSense RGB | Tea cup position")
+    main()

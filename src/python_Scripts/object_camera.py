@@ -1,4 +1,4 @@
-"""Calibrated RealSense color stream and camera-to-world transforms for cup tracking."""
+"""Calibrated RealSense color stream and camera-to-world transforms for object tracking."""
 
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from rclpy.time import Time

@@ -1,4 +1,4 @@
-"""YOLO cup detection and annotation for the RealSense visual servo."""
+"""Target selection and annotations for the RealSense visual servo."""
 
 from dataclasses import dataclass
 from math import hypot
@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 
 import cv2
+
+from object_appearance import dispenser_boxes, fruit_matches
+from tabletop_objects import load_object
 
 
 YOLO_ROOT = Path(os.environ.get("YOLO_ROOT", Path.home() / "yolo_home")).expanduser()
@@ -41,7 +44,7 @@ class Box:
         return all(self.visible_sides)
 
 
-def select_cup(candidates, previous=None):
+def select_object(candidates, previous=None):
     if previous is None:
         return max(candidates, key=lambda box: box.score, default=None)
     best, best_rank = None, -1
@@ -50,14 +53,14 @@ def select_cup(candidates, previous=None):
                          (box.cy - previous.cy) / (0.06 + previous.height / 2))
         if distance > 1 or not 0.25 * previous.area <= box.area <= 4 * previous.area:
             continue
-        # Prefer the same cup over a more confident detection farther away.
+        # Prefer the same object over a more confident detection farther away.
         rank = box.score + 0.6 * (1 - distance)
         if rank > best_rank:
             best, best_rank = box, rank
     return best
 
 
-def draw_box(frame, box, *, min_label_y=0):
+def draw_box(frame, box, *, label, min_label_y=0):
     if box is None:
         return frame
     h, w = frame.shape[:2]
@@ -68,16 +71,18 @@ def draw_box(frame, box, *, min_label_y=0):
     color = (0, 255, 0)
     cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
     label_y = y1 - 6 if y1 >= 22 else y1 + 20
-    cv2.putText(frame, f"tea_cup {box.score:.2f}", (x1, max(min_label_y, label_y)),
+    cv2.putText(frame, f"{label} {box.score:.2f}", (x1, max(min_label_y, label_y)),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
     return frame
 
 
-class CupDetector:
-    def __init__(self, weights=DEFAULT_WEIGHTS, confidence=0.50):
+class ObjectDetector:
+    def __init__(self, weights=DEFAULT_WEIGHTS, confidence=0.50, *, target=None):
+        self.target = target or load_object()
+        self.name = self.target.name
         weights = Path(weights).expanduser()
         if not weights.is_file():
-            raise ValueError(f"Weights not found at {weights}. See the Python examples README.")
+            raise ValueError(f"Weights not found at {weights}. See the repository README.")
         if not 0 < confidence <= 1:
             raise ValueError("Confidence must be greater than zero and at most one.")
         os.environ.setdefault("YOLO_CONFIG_DIR", str(YOLO_ROOT / ".config"))
@@ -86,12 +91,13 @@ class CupDetector:
 
         self.model = YOLO(str(weights))
         classes = {name: index for index, name in self.model.names.items()}
-        cup = classes.get("tea_cup", classes.get("cup"))
-        if cup is None:
-            raise ValueError("YOLO weights must contain a cup or tea_cup class.")
+        labels = self.target.detector_classes
+        ids = [classes[label] for label in labels if label in classes]
+        if not ids:
+            raise ValueError(f"YOLO weights lack classes {labels} for {self.name}.")
         self.confidence = confidence
         gpu = torch.cuda.is_available()
-        self.options = dict(classes=[cup], imgsz=512, device=0 if gpu else "cpu",
+        self.options = dict(classes=ids, imgsz=512 if self.name == "tea_cup" else 640, device=0 if gpu else "cpu",
                             quantize=16 if gpu else 32, verbose=False)
         print(f"Using {weights.name} on {'CUDA' if gpu else 'CPU'}.", flush=True)
 
@@ -99,8 +105,12 @@ class CupDetector:
         threshold = self.confidence if previous is None else 0.6 * self.confidence
         boxes = self.model.predict(frame, conf=threshold, **self.options)[0].boxes
         h, w = frame.shape[:2]
+        measured = [(row[:4], row[4]) for row in boxes.data.cpu().tolist()]
+        if self.name in ("red_apple", "orange_fruit"):
+            measured = [(b, s) for b, s in measured if fruit_matches(frame, b, self.name)]
+        if self.name == "soap_dispenser":
+            measured.extend(dispenser_boxes(frame))
         candidates = [Box((x1 + x2) / (2 * w), (y1 + y2) / (2 * h),
                           (x2 - x1) / w, (y2 - y1) / h, score)
-                      for x1, y1, x2, y2, score, _ in boxes.data.cpu().tolist()
-                      if x2 > x1 and y2 > y1]
-        return select_cup(candidates, previous)
+                      for (x1, y1, x2, y2), score in measured if x2 > x1 and y2 > y1]
+        return select_object(candidates, previous)

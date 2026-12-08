@@ -1,4 +1,4 @@
-"""OpenCV desktop preview and ROS event loop for the RealSense cup tracker."""
+"""OpenCV desktop preview and ROS event loop for the RealSense object tracker."""
 
 import ctypes
 import os

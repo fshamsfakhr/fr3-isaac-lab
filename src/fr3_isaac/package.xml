@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>Real-time RGB-only object localisation and manipulation with the Franka FR3 in NVIDIA Isaac Sim, using known object geometry without depth images or point clouds.</description>
   <maintainer email="farhad@example.com">Farhad</maintainer>
-  <license>LicenseRef-Proprietary</license>
+  <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

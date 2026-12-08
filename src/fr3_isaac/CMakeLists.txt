@@ -7,7 +7,7 @@ install(PROGRAMS scripts/fr3_node.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME fr3_node
 )
-install(FILES scripts/follow_target.py scripts/realsense_camera_mount.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/follow_target.py scripts/realsense_camera_mount.py scripts/tabletop_physics.py DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch config sim
   DESTINATION share/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE

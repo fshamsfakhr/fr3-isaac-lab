@@ -429,7 +429,7 @@ def Xform "World"
     )
     {
         float physics:mass = 0.18
-        double3 xformOp:translate = (0.255, 0.08, 0.001824124182444122)
+        double3 xformOp:translate = (0.32, 0.08, 0.001824124182444122)
         float3 xformOp:scale = (0.1, 0.1, 0.1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
     }
@@ -448,12 +448,19 @@ def Xform "World"
     def "soap_dispenser" (
         prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
         prepend payload = @assets/models/soap_dispenser.usd@
+        prepend references = @assets/soap_dispenser_collision.usda@
     )
     {
         float physics:mass = 0.24
         double3 xformOp:translate = (0.508, 0.07, 0.001824124182444122)
         float3 xformOp:scale = (0.08, 0.08, 0.08)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+
+        over "collider" (
+            active = false
+        )
+        {
+        }
     }
 
     def "kitchen_island" (

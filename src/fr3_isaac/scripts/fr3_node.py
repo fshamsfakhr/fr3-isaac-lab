@@ -29,7 +29,7 @@ GRIPPER_STOP_TOL = 0.005
 OWNER = "arm_cartesian_controller"
 PREFIX = NS + "/cartesian_impedance"
 ARM_CONTROLLERS = {"effort": "arm_controller", "position": "arm_position_controller", "cartesian": OWNER}
-GRASP_FORCE = {"tea_cup": 20.}
+GRASP_FORCE = {}
 COLORS = {"plate": (.45, .45, .45), "tea_cup": (.88, .86, .80),
           "red_apple": (.82, .05, .03), "orange_fruit": (.98, .42, .04)}
 SETTINGS = {}
@@ -254,7 +254,7 @@ def _rotation(q):
     return np.column_stack([e + 2*np.cross(v, w*e + np.cross(v, e))
                             for e in np.eye(3)])
 
-def place_object_geometry(name, mesh_to_object, box_center_object, object_pose):
+def place_object_geometry(name, mesh_to_object, box_center_object, object_pose, profile=None):
     """Place a known local model using a measured world pose (XYZ + XYZW).
 
     The model's imported scales/offsets are baked into mesh_to_object in metres.
@@ -267,6 +267,12 @@ def place_object_geometry(name, mesh_to_object, box_center_object, object_pose):
     world[:3, :3] = _rotation(normalize_quaternion(values[3:])).T
     world[3, :3] = values[:3]
     center = np.asarray(box_center_object) @ world[:3, :3] + world[3, :3]
+    if profile is not None:
+        # All configured picks approach downward and pinch around the body axis.
+        offset = np.asarray(profile.get("box_center_to_axis_m", [0., 0., 0.]))
+        grip = center + offset @ world[:3, :3]
+        grip[2] += profile["grasp_height_m"] - profile["height_m"] / 2
+        return center, np.r_[grip, 1., 0., 0., 0.]
     return center, get_obj_grasp_point(name, np.asarray(mesh_to_object) @ world, center)
 
 def lathe(profile, sides=12):
@@ -1188,7 +1194,8 @@ class ScenePosePublisher:
                 p, q = selected.poses[index].position, selected.poses[index].orientation
                 values = np.array([p.x, p.y, p.z, q.x, q.y, q.z, q.w])
                 if np.isfinite(values).all():
-                    center, target = place_object_geometry(path.name, local, center, values)
+                    profile = SETTINGS.get("objects", {}).get(path.name)
+                    center, target = place_object_geometry(path.name, local, center, values, profile)
                 else:
                     center, target = np.full(3, np.nan), np.full(7, np.nan)
                 box = boxes.poses[index]
@@ -1302,6 +1309,8 @@ def _configure_robot(stage, robot_path):
         limit = values["u_clamp_max"]
         configured_gains[joint].update(i_clamp_max=limit, i_clamp_min=-limit,
                                        u_clamp_max=limit, u_clamp_min=-limit)
+    from tabletop_physics import apply_object_physics
+    apply_object_physics(stage, SETTINGS.get("objects", {}))
     configure_grasp(stage, robot_path)
     fd, config_path = tempfile.mkstemp(prefix="fr3_", suffix=".yaml")
     with os.fdopen(fd, "w") as f:
@@ -1829,7 +1838,7 @@ def _load_settings(config_path, scene_override=None):
     if not isinstance(settings, dict):
         raise ValueError("Bringup YAML must contain a mapping")
     required = ("scene", "controller_config", "robot_prim_path", "physics", "startup",
-                "robot", "cartesian_impedance", "grasp_forces", "scene_objects")
+                "robot", "cartesian_impedance", "scene_objects")
     missing = set(required) - settings.keys()
     if missing:
         raise ValueError(f"Missing bringup settings: {sorted(missing)}")
@@ -1837,6 +1846,14 @@ def _load_settings(config_path, scene_override=None):
     def resolve(value):
         path = Path(os.path.expandvars(str(value))).expanduser()
         return (path if path.is_absolute() else config_path.parent / path).resolve(strict=True)
+
+    if "object_config" in settings:
+        with resolve(settings["object_config"]).open() as stream:
+            settings["objects"] = yaml.safe_load(stream)["objects"]
+        forces = {name: spec["grasp_force_n"] for name, spec in settings["objects"].items()}
+        settings["grasp_forces"] = {**forces, **settings.get("grasp_forces", {})}
+    if not settings.get("grasp_forces"):
+        raise ValueError("Bringup requires object_config or grasp_forces")
 
     # A command-line scene path is relative to the caller's working directory.
     scene = Path(scene_override).expanduser().resolve(strict=True) if scene_override else resolve(settings["scene"])

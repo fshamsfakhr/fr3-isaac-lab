@@ -1,4 +1,4 @@
-"""Shared RealSense visual servo and lifecycle for the cup-position tracker."""
+"""Shared RealSense visual servo and ROS lifecycle for the tabletop tracker."""
 
 import argparse
 import time
@@ -12,20 +12,22 @@ from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from rclpy.utilities import remove_ros_args
 
-from cup_approach import CupApproach, verification_view
-from cup_camera import RealSenseCamera, seconds
-from cup_survey import cup_world_xy, marker_position
-from cup_vision import CupDetector
+from object_approach import ObjectApproach, verification_view
+from object_camera import RealSenseCamera, seconds
+from object_survey import object_world_xy, marker_position
+from object_vision import ObjectDetector
 from rgb_window import desktop_window, spin_with_window
+from tabletop_objects import add_object_argument, load_object
 
 
-class CupTracker(Node):
-    node_name = "cup_tracker"
-
-    def __init__(self, detector, window=None):
-        super().__init__(self.node_name)
-        self.detector, self.control, self.bridge = detector, CupApproach(), CvBridge()
+class ObjectTracker(Node):
+    def __init__(self, detector, window=None, *, target=None):
+        self.target = target or getattr(detector, "target", None) or load_object()
+        super().__init__(f"track_{self.target.name}_pose")
+        self.plane_z = self.target.tracking_plane_z
+        self.detector, self.control, self.bridge = detector, ObjectApproach(self.plane_z), CvBridge()
         self.window = window
+        self.hold_hint = ""
         self.tracking_enabled = True
         self.camera = RealSenseCamera(self, self.image)
         self.tcp = self.marker = self.actual = self.last_command = None
@@ -59,7 +61,7 @@ class CupTracker(Node):
             self.get_logger().warning("Holding position while waiting for fresh camera and arm data.")
 
     def on_frame(self, message, frame, box):
-        raise NotImplementedError("Cup trackers must handle each RealSense RGB frame.")
+        raise NotImplementedError("Object trackers must handle each RealSense RGB frame.")
 
     def image(self, msg):
         if not self.tracking_enabled:
@@ -68,7 +70,7 @@ class CupTracker(Node):
         last = self.control.stamp
         if last is not None and stamp < last - .5:
             self.camera.tf.clear()
-            self.control = CupApproach()
+            self.control = ObjectApproach(self.plane_z)
         ready = self.marker is not None and self.tcp is not None and self.pub.get_subscription_count() > 0
         fresh = ready and all(abs(stamp - seconds(m.header)) <= .15 for m in (self.marker, self.tcp))
         tf = self.camera.transform_for(msg) if fresh and stamp != last else None
@@ -79,29 +81,34 @@ class CupTracker(Node):
         if tf is None or time.monotonic() - self.last_tcp > .6:
             return
         xy = observed_xy if tracking and observed_xy is not None else (
-            cup_world_xy(box, self.camera.info, tf) if tracking and box else None)
+            object_world_xy(box, self.camera.info, tf, plane_z=self.plane_z) if tracking and box else None)
         self.control.survey.calibrate(self.actual, self.camera.info, tf)
         candidate = self.control.xy if self.control.xy is not None else xy
-        offset, height = verification_view(self.actual, self.camera.info, tf, candidate)
+        offset, height = verification_view(self.actual, self.camera.info, tf, candidate, self.plane_z)
         tcp = self.tcp.pose.position
         p = self.marker.pose.position
         mode = self.control.mode if last is not None else None
         goal = self.control.step(stamp, self.actual, np.array([p.x, p.y, p.z]), box, xy,
-                                 offset, self.actual[:2] - [tcp.x, tcp.y], height)
+                                 offset, self.actual[:2] - [tcp.x, tcp.y], height, observed_xy is not None)
         self.send(goal)
         self.last_command = time.monotonic()
         if mode != self.control.mode:
-            self.get_logger().info(f"{self.control.mode.upper()}  target Z {goal[2]:.3f} m")
+            hint = self.hold_hint if self.control.mode == "hold" else ""
+            self.get_logger().info(f"{self.control.mode.upper()}  target Z {goal[2]:.3f} m{hint}")
 
 
 def run_tracker(tracker_type, *, description, title):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--no-display", action="store_true", help="Run without the RealSense RGB/YOLO window.")
+    add_object_argument(parser)
     args = parser.parse_args(remove_ros_args()[1:])
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    detector = CupDetector(confidence=.30)
-    window = None if args.no_display else desktop_window(title)
-    node = tracker_type(detector, window)
+    target = load_object(args.object)
+    detector = ObjectDetector(confidence=.30, target=target)
+    window = None if args.no_display else desktop_window(title.format(name=target.name.replace("_", " ")))
+    node = tracker_type(detector, window, target=target)
+    node.hold_hint = ("\nTrack-only hover reached. Stop the tracker and run from the repository root\n"
+                      f"~/yolo_home/.venv/bin/python src/python_Scripts/pick_object.py --object {args.object or target.name}")
     try:
         spin_with_window(node, window)
     except (KeyboardInterrupt, ExternalShutdownException):

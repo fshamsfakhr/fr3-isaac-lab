@@ -1,4 +1,4 @@
-"""ROS waits, gripper feedback and vertical TCP motion for the simulated cup pick."""
+"""ROS waits, gripper feedback and vertical TCP motion for a tabletop pick."""
 
 import time
 
@@ -6,8 +6,8 @@ import numpy as np
 import rclpy
 from std_srvs.srv import Trigger
 
-from cup_camera import seconds
-from cup_survey import marker_position
+from object_camera import seconds
+from object_survey import marker_position
 
 
 def position(pose):
@@ -16,10 +16,10 @@ def position(pose):
 
 
 class PickMotion:
-    def __init__(self, tracker):
+    def __init__(self, tracker, object_name):
         self.tracker = tracker
         self.open = tracker.create_client(Trigger, "/fr3/release")
-        self.grasp = tracker.create_client(Trigger, "/fr3/grasp/tea_cup")
+        self.grasp = tracker.create_client(Trigger, f"/fr3/grasp/{object_name}")
 
     def wait(self, check, description, timeout):
         deadline = time.monotonic() + timeout

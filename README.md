@@ -29,12 +29,26 @@ source install/setup.bash
 ros2 launch fr3_isaac fr3.launch.py controller:=cartesian realsense_camera_pose:=optimal
 ```
 
-The checkerboard holds a tea cup, red apple, orange and soap dispenser. After `TARGET FOLLOWING READY`, run one tool in a second terminal from the repository root.
+After `TARGET FOLLOWING READY`, source `/opt/ros/jazzy/setup.bash` in a second terminal. Choose `cup`, `apple`, `orange`, or `soap`. The picker handles tracking, grasping and the 10 cm lift in one command.
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-~/yolo_home/.venv/bin/python src/python_Scripts/pick_tea_cup.py        # Track, grasp and lift
-# ~/yolo_home/.venv/bin/python src/python_Scripts/track_tea_cup_pose.py  # Track and hover
+~/yolo_home/.venv/bin/python src/python_Scripts/pick_object.py --object apple
 ```
 
-[Controller and camera options](src/fr3_isaac/README.md)
+For a continuous tracking preview, use the command below. It holds at hover. Press `Ctrl+C` to stop it before starting the picker.
+
+```bash
+~/yolo_home/.venv/bin/python src/python_Scripts/track_object_pose.py --object apple
+```
+
+With the tracker running, compare its estimates to Isaac's ground truth from another ROS-sourced terminal.
+
+```bash
+~/yolo_home/.venv/bin/python src/python_Scripts/check_object_position.py --object apple
+```
+
+Omit `--object` to use `default_object` from the YAML. It also defines each object's geometry, upper grasp height, finger force, mass and friction. [Object configuration](src/fr3_isaac/config/tabletop_objects.yaml) · [Controller and camera options](src/fr3_isaac/README.md)
+
+## License
+
+Project code uses the [Apache License 2.0](LICENSE). Third-party assets and dependencies retain their own licenses.

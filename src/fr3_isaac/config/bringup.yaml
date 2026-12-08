@@ -36,8 +36,7 @@ cartesian_impedance:
   filter_rate: 20.0
   max_linear_speed: 0.1
   max_angular_speed: 0.5
-grasp_forces:
-  tea_cup: 20.0
+object_config: tabletop_objects.yaml
 scene_objects:
   rate_hz: 20.0
   pose_topic: /isaac_camera/object_poses
