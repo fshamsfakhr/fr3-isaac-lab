@@ -1827,7 +1827,7 @@ def _default_config():
     return Path(__file__).absolute().parents[2] / "share" / "fr3_isaac" / "config" / "bringup.yaml"
 
 
-def _load_settings(config_path, scene_override=None):
+def _load_settings(config_path, scene_override=None, default_object_config=None):
     """Resolve paths once, before starting Kit or modifying any USD stage."""
     import yaml
 
@@ -1847,8 +1847,17 @@ def _load_settings(config_path, scene_override=None):
         path = Path(os.path.expandvars(str(value))).expanduser()
         return (path if path.is_absolute() else config_path.parent / path).resolve(strict=True)
 
-    if "object_config" in settings:
-        with resolve(settings["object_config"]).open() as stream:
+    object_config = settings.get("object_config")
+    if object_config is None and not settings.get("grasp_forces"):
+        object_config = default_object_config
+        if object_config is None:
+            # Direct bringup can use the source tree or a merged or isolated ROS install.
+            catalog = Path("rgb_tracking/config/tabletop_objects.yaml")
+            local = _default_config().parents[2] / catalog
+            isolated = Path(__file__).absolute().parents[3] / "rgb_tracking/share" / catalog
+            object_config = local if local.is_file() else isolated
+    if object_config is not None:
+        with resolve(object_config).open() as stream:
             settings["objects"] = yaml.safe_load(stream)["objects"]
         forces = {name: spec["grasp_force_n"] for name, spec in settings["objects"].items()}
         settings["grasp_forces"] = {**forces, **settings.get("grasp_forces", {})}
@@ -1897,7 +1906,7 @@ def _run_simulation(args):
 
     global carb, Gf, PhysicsSchemaTools, Sdf, Tf, Usd, UsdGeom, UsdPhysics, UsdUtils
     global _cartesian
-    scene_path = _load_settings(args.config, args.scene)
+    scene_path = _load_settings(args.config, args.scene, args.default_object_config)
     pose_config = args.realsense_camera_pose_config or _default_config().with_name("realsense_camera_poses.yaml")
     camera_mounts = load_realsense_camera_mounts(pose_config, args.realsense_camera_pose)
     startup = SETTINGS["startup"]
@@ -2050,6 +2059,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     bringup = sub.add_parser("bringup", help="Open Isaac Sim and start the complete FR3 scene")
     bringup.add_argument("--config", default=str(_default_config()), help="Bringup YAML path")
+    bringup.add_argument("--default-object-config", help="Installed RGB tracking object catalog")
     bringup.add_argument("--scene", help="Override the configured USD scene")
     bringup.add_argument("--realsense-camera-pose", choices=("current", "optimal", "optimal1", "optimal2"),
                          default="current")

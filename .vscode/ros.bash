@@ -10,5 +10,5 @@ fi
 if [ -f "$HOME/yolo_home/.venv/bin/activate" ]; then
     source "$HOME/yolo_home/.venv/bin/activate"
 fi
-export PYTHONPATH="$_sovereigncare_root/src/python_Scripts:$_sovereigncare_root/src/fr3_isaac/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$_sovereigncare_root/src/fr3_isaac/scripts${PYTHONPATH:+:$PYTHONPATH}"
 unset _sovereigncare_root

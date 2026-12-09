@@ -1,8 +1,9 @@
-"""Bring up the FR3 scene and its existing controllers in one Isaac process."""
+"""Launch Isaac Sim and the FR3 RGB tracking action server."""
 
 import os
 import signal
 from pathlib import Path
+from shlex import quote
 
 from ament_index_python.packages import PackageNotFoundError, get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
@@ -10,7 +11,7 @@ from launch.actions import DeclareLaunchArgument, EmitEvent, ExecuteProcess, Log
 from launch.event_handler import EventHandler
 from launch.events import Shutdown
 from launch.events.process import SignalProcess
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, EqualsSubstitution, IfElseSubstitution, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -70,6 +71,21 @@ def _isaac_environment(context, isaac_root):
     return env
 
 
+def _tracking_node(context, prefix, headless):
+    config = LaunchConfiguration("params_file").perform(context)
+    params = Path(config).expanduser() if config else prefix / "share/rgb_tracking/config/tracking.yaml"
+    parameters = [str(params.resolve(strict=True))] if config else [str(params)]
+    display = LaunchConfiguration("display").perform(context)
+    if display or headless:
+        parameters.append({"display": display == "true"})
+    python = Path(LaunchConfiguration("python").perform(context)).expanduser()
+    return Node(
+        executable=str(prefix / "lib/rgb_tracking/object_tracking"), name="object_tracking",
+        prefix=quote(str(python)), parameters=parameters, output="screen",
+        additional_env={"ROS_DOMAIN_ID": LaunchConfiguration("ros_domain_id")},
+    )
+
+
 def _bringup(context):
     isaac_root = Path(LaunchConfiguration("isaac_sim_path").perform(context)).expanduser().resolve()
     python_sh = isaac_root / "python.sh"
@@ -119,6 +135,9 @@ def _bringup(context):
     elif segmenter != "isaac":
         segmentation.append(LogInfo(msg="The segmenter option requires f2g:=true; segmentation is disabled."))
     cmd.extend([str(executable), "bringup", "--config", str(config), "--controller", controller])
+    tracking_prefix = _package_prefix(context, "rgb_tracking")
+    catalog = tracking_prefix / "share/rgb_tracking/config/tabletop_objects.yaml"
+    cmd.extend(["--default-object-config", str(catalog)])
     realsense_camera_pose = LaunchConfiguration("realsense_camera_pose").perform(context)
     if not f2g or realsense_camera_pose != "current":
         share = Path(get_package_share_directory("fr3_isaac"))
@@ -134,7 +153,8 @@ def _bringup(context):
     scene = LaunchConfiguration("scene").perform(context)
     if scene:
         cmd.extend(["--scene", str(Path(scene).expanduser().resolve())])
-    if LaunchConfiguration("headless").perform(context).lower() == "true":
+    headless = LaunchConfiguration("headless").perform(context).lower() == "true"
+    if headless:
         cmd.append("--headless")
     process = ExecuteProcess(
         cmd=cmd,
@@ -154,7 +174,8 @@ def _bringup(context):
         ),
         entities=[OpaqueFunction(function=_forward_signal, args=[process])],
     ))
-    return [handler, process, *segmentation]
+    nodes = [_tracking_node(context, tracking_prefix, headless)] if controller == "cartesian" else []
+    return [handler, process, *segmentation, *nodes]
 
 
 def _forward_signal(context, process):
@@ -203,10 +224,21 @@ def generate_launch_description():
             "scene", default_value="",
             description="Optional USD scene override; otherwise use the YAML scene.",
         ),
+        DeclareLaunchArgument(
+            "f2g", default_value="false", choices=["true", "false"],
+            description="Start the F2G camera client; its pose server can be started separately later.",
+        ),
+        DeclareLaunchArgument(
+            "controller", choices=["effort", "position", "cartesian"],
+            default_value=IfElseSubstitution(LaunchConfiguration("f2g"), "effort", "cartesian"),
+            description="Cartesian target following and RGB tracking by default. F2G defaults to effort control.",
+        ),
         # Resolve explicitly supplied names before either launch default is applied.
         OpaqueFunction(function=_apply_camera_pose_alias),
         DeclareLaunchArgument(
-            "realsense_camera_pose", default_value="current", choices=camera_presets,
+            "realsense_camera_pose", choices=camera_presets,
+            default_value=IfElseSubstitution(EqualsSubstitution(LaunchConfiguration("controller"), "cartesian"),
+                                             "optimal", "current"),
             description="Wrist mount. optimal (optimal1) centers the primary at hover. "
                         "optimal2 adds a close-mounted opposing camera framing the whole cup.",
         ),
@@ -222,18 +254,16 @@ def generate_launch_description():
             "headless", default_value="false", choices=["true", "false"],
             description="Run Isaac Sim without its graphical window.",
         ),
-        DeclareLaunchArgument(
-            "controller", default_value="effort", choices=["effort", "position", "cartesian"],
-            description="Arm controller. Cartesian impedance homes the arm and creates a draggable target.",
-        ),
+        DeclareLaunchArgument("params_file", default_value="",
+                              description="Override rgb_tracking/config/tracking.yaml."),
+        DeclareLaunchArgument("python", default_value=str(Path.home() / "yolo_home/.venv/bin/python"),
+                              description="Python interpreter with the RGB tracking YOLO dependencies."),
+        DeclareLaunchArgument("display", default_value="", choices=["", "true", "false"],
+                              description="Override the RGB preview. Headless defaults to false; GUI uses tracking.yaml."),
         DeclareLaunchArgument("max_speed", default_value="0.35",
                               description="Target reference speed in metres per simulation second."),
         DeclareLaunchArgument("max_acceleration", default_value="0.8",
                               description="Target reference acceleration in metres per simulation second squared."),
-        DeclareLaunchArgument(
-            "f2g", default_value="false", choices=["true", "false"],
-            description="Start the F2G camera client; its pose server can be started separately later.",
-        ),
         DeclareLaunchArgument(
             "segmenter", default_value="isaac", choices=["isaac", "sam", "yolo"],
             description="F2G mask source: Isaac instance masks, SAM, or YOLO. Requires f2g:=true.",

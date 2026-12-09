@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from ament_index_python.packages import get_package_share_path
 import numpy as np
 import yaml
 
 
-CONFIG = Path(__file__).resolve().parents[1] / "fr3_isaac/config/tabletop_objects.yaml"
 ALIASES = {"cup": "tea_cup", "apple": "red_apple", "orange": "orange_fruit", "soap": "soap_dispenser"}
 
 
@@ -29,16 +29,21 @@ class ObjectProfile:
         return self.plate_top_z_m + height
 
 
-def load_object(name=None):
-    config = yaml.safe_load(CONFIG.read_text())
-    name = name or config["default_object"]
+def object_catalog(path=None):
+    config = Path(path) if path else get_package_share_path("rgb_tracking") / "config/tabletop_objects.yaml"
+    return yaml.safe_load(config.read_text())
+
+
+def load_object(name=None, catalog=None):
+    catalog = object_catalog() if catalog is None else catalog
+    name = name or catalog["default_object"]
     name = ALIASES.get(name, name)
-    if name not in config["objects"]:
-        raise ValueError(f"Unknown tabletop object {name!r}. Choose from {', '.join(config['objects'])}.")
-    spec = config["objects"][name]
+    if name not in catalog["objects"]:
+        raise ValueError(f"Unknown tabletop object {name!r}. Choose from {', '.join(catalog['objects'])}.")
+    spec = catalog["objects"][name]
     profile = np.asarray(spec["profile_m"], dtype=float)
     height, grasp, force = (float(spec[key]) for key in ("height_m", "grasp_height_m", "grasp_force_n"))
-    plane = float(config["plate_top_z_m"])
+    plane = float(catalog["plate_top_z_m"])
     offset = tuple(spec.get("box_center_to_axis_m", (0., 0., 0.)))
     labels = spec["detector_classes"]
     if (profile.ndim != 2 or profile.shape[1] != 2 or len(profile) < 2
@@ -46,11 +51,5 @@ def load_object(name=None):
             or np.any(np.diff(profile[:, 0]) <= 0) or not 0 < grasp < height or force <= 0
             or len(offset) != 3 or not np.isfinite([*offset, plane, height, force]).all()
             or not isinstance(labels, list) or not labels):
-        raise ValueError(f"Invalid geometry or grasp settings for {name} in {CONFIG.name}.")
+        raise ValueError(f"Invalid geometry or grasp settings for {name} in tabletop_objects.yaml.")
     return ObjectProfile(name, plane, height, profile, grasp, force, tuple(labels), offset)
-
-
-def add_object_argument(parser):
-    names = yaml.safe_load(CONFIG.read_text())["objects"]
-    parser.add_argument("--object", choices=sorted(set(names) | ALIASES.keys()),
-                        help=f"Target object (default from {CONFIG.name}).")

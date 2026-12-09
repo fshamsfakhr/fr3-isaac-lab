@@ -9,7 +9,7 @@ import numpy as np
 
 
 TARGET_PATH = "/World/target"
-TOOL_OFFSET = np.array([0., 0., .02])  # Sphere centre, 2 cm beyond the TCP.
+TOOL_OFFSET = np.array([0., 0., .02])  # Target origin, 2 cm beyond the TCP.
 
 
 def bounded_position(current, desired, max_step=.12):
@@ -56,7 +56,6 @@ async def move_home(stage, fr3_script):
 
 class TargetFollower:
     def __init__(self, stage, controller, normalize_quaternion, rotation, *, max_speed, max_acceleration):
-        import omni.usd
         import rclpy
         from geometry_msgs.msg import PoseStamped
         from pxr import Gf, Sdf, Usd, UsdGeom
@@ -64,6 +63,7 @@ class TargetFollower:
         from rclpy.executors import SingleThreadedExecutor
         from rclpy.signals import SignalHandlerOptions
         from rclpy.parameter import Parameter
+        from std_msgs.msg import Empty
         from std_srvs.srv import Trigger
 
         self.stage, self.controller = stage, controller
@@ -86,12 +86,11 @@ class TargetFollower:
         with Usd.EditContext(stage, self.layer):
             if stage.GetPrimAtPath(TARGET_PATH):
                 raise ValueError(f"The scene already contains {TARGET_PATH}")
-            sphere = UsdGeom.Sphere.Define(stage, TARGET_PATH)
-            sphere.CreateRadiusAttr(.012)
-            sphere.CreateDisplayColorAttr([Gf.Vec3f(1., .28, .04)])
-            self.translation = sphere.AddTranslateOp()
+            # A bare Xform provides a viewport Move gizmo when selected in the Stage tree.
+            target = UsdGeom.Xform.Define(stage, TARGET_PATH)
+            self.translation = target.AddTranslateOp()
             self.translation.Set(Gf.Vec3d(*(pose[:3]+self.offset)))
-            self.prim = sphere.GetPrim()
+            self.prim = target.GetPrim()
         # Viewport/property edits must author into the same strong runtime layer.
         stage.SetEditTarget(self.layer)
         from omni.kit.viewport.utility import get_active_viewport
@@ -110,7 +109,6 @@ class TargetFollower:
                     camera_state = ViewportCameraState(viewport=viewport)
                     camera_state.set_position_world(Gf.Vec3d(*eye), False)
                     camera_state.set_target_world(Gf.Vec3d(*look), True)
-        omni.usd.get_context().get_selection().set_selected_prim_paths([TARGET_PATH], True)
         self.context = Context()
         rclpy.init(context=self.context, signal_handler_options=SignalHandlerOptions.NO)
         self.node = rclpy.create_node("target_following", context=self.context)
@@ -118,6 +116,11 @@ class TargetFollower:
         self.executor.add_node(self.node)
         self.command = self.node.create_publisher(PoseStamped, "/fr3/cartesian_impedance/target_pose", 1)
         self.target_publisher = self.node.create_publisher(PoseStamped, "/target_following/target_pose", 1)
+        self.manual_override = self.node.create_publisher(Empty, "/target_following/manual_override", 1)
+        self.override_event = Empty()
+        self.last_target = self._world_target()
+        self.manual_until = 0.
+        self.manual_stamp_ns = -1
         self.node.create_subscription(PoseStamped, "/target_following/set_target", self._set_target, 1)
         self.selector = self.node.create_client(Trigger, "/fr3/select_controller/cartesian")
         self.future = None
@@ -125,18 +128,38 @@ class TargetFollower:
         self.ready = False
         print("TARGET FOLLOWING: selecting Cartesian impedance...", flush=True)
 
+    def _world_target(self):
+        return self.UsdGeom.XformCache().GetLocalToWorldTransform(self.prim).ExtractTranslation()
+
     def _set_target(self, message):
         p = message.pose.position
         if message.header.frame_id != "world" or not all(math.isfinite(v) for v in (p.x, p.y, p.z)):
             self.node.get_logger().warning("set_target requires a finite position in world")
             return
+        stamp = message.header.stamp
+        stamp_ns = stamp.sec * 1_000_000_000 + stamp.nanosec
+        if time.monotonic() < self.manual_until or (stamp_ns and stamp_ns <= self.manual_stamp_ns):
+            return
         with self.Usd.EditContext(self.stage, self.layer):
             self.translation.Set(self.Gf.Vec3d(p.x, p.y, p.z))
+        self.last_target = self._world_target()
 
     def update(self):
         controller = self.controller
         if controller.closed:
             return
+        stamp = controller._simulation_time()
+        stamp_ns = round(stamp * 1e9)
+        if stamp < self.last_publish or stamp_ns < self.manual_stamp_ns:
+            self.last_publish = self.manual_until = 0.
+            self.manual_stamp_ns = -1
+        # Read Stage edits before draining ROS so an in-flight command cannot erase a drag.
+        current_target = self._world_target()
+        if current_target != self.last_target:
+            self.last_target = current_target
+            self.manual_stamp_ns = stamp_ns
+            self.manual_until = time.monotonic() + .5
+            self.manual_override.publish(self.override_event)
         for _ in range(2):
             self.executor.spin_once(timeout_sec=0)
         if self.future is not None and self.future.done():
@@ -154,17 +177,16 @@ class TargetFollower:
             if self.future is None and time.monotonic() >= self.retry_at and self.selector.service_is_ready():
                 self.future = self.selector.call_async(self.Trigger.Request())
             return
-        stamp = controller._simulation_time()
         if stamp-self.last_publish < .005:
             return
         self.last_publish = stamp
-        target = np.array(self.UsdGeom.XformCache().GetLocalToWorldTransform(self.prim).ExtractTranslation())
+        target = np.array(self.last_target)
         if not np.isfinite(target).all():
             return
         current = controller.view.get_link_transforms()[0, controller.tcp].astype(float)
         message = self.PoseStamped()
         message.header.frame_id = "world"
-        message.header.stamp.sec, message.header.stamp.nanosec = divmod(round(stamp*1e9), 1_000_000_000)
+        message.header.stamp.sec, message.header.stamp.nanosec = divmod(stamp_ns, 1_000_000_000)
         p, q = message.pose.position, message.pose.orientation
         p.x, p.y, p.z = map(float, bounded_position(current[:3], target-self.offset))
         q.x, q.y, q.z, q.w = map(float, self.quaternion)

@@ -1,0 +1,11 @@
+# Object name or alias. An empty name selects the configured default.
+string object
+# Grasp and lift after the arm reaches hover.
+bool pick
+---
+bool success
+string message
+geometry_msgs/PointStamped position
+---
+string stage
+geometry_msgs/PointStamped position
