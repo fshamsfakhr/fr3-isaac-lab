@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="992" height="336" viewBox="0 0 992 336" role="img" aria-labelledby="title desc">
+<title id="title">Locating the cup from its image box</title>
+<desc id="desc">Two opposed visible box edges give tangent planes through the wrist camera. In a vertical section they touch the known cup profile. All visible edges constrain the world X and Y of its axis. The centre height is half the model height above the plate.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<rect width="992" height="336" rx="10" fill="#FAFBF9"/>
+<polyline points="500.00,23.00 500.00,310.00" stroke="#D3DEDB" stroke-width="1" fill="none"/>
+<text x="24" y="32" fill="#182D38" font-weight="700" font-size="20" text-anchor="start">Planes from the image box</text>
+<text x="24" y="55" fill="#475E65" font-weight="400" font-size="14" text-anchor="start">Vertical section through two opposite box edges</text>
+<text x="524" y="32" fill="#182D38" font-weight="700" font-size="20" text-anchor="start">Upright cup model</text>
+<text x="524" y="55" fill="#475E65" font-weight="400" font-size="14" text-anchor="start">Horizontal circles from the measured profile</text>
+<polygon points="195.50,87.75 258.41,289.00 472.00,289.00 472.00,256.04" fill="#E0EEEB" stroke="none" stroke-width="1"/>
+<polyline points="27.00,289.00 473.00,289.00" stroke="#8B9D9E" stroke-width="2" fill="none"/>
+<polyline points="38.00,290.00 30.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="72.00,290.00 64.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="106.00,290.00 98.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="140.00,290.00 132.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="174.00,290.00 166.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="208.00,290.00 200.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="242.00,290.00 234.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="276.00,290.00 268.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="310.00,290.00 302.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="344.00,290.00 336.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="378.00,290.00 370.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="412.00,290.00 404.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polyline points="446.00,290.00 438.00,297.00" stroke="#C7D3CF" stroke-width="1.2" fill="none"/>
+<polygon points="265.09,289.00 259.99,282.23 255.47,275.47 249.95,261.94 247.40,248.41 246.21,234.87 245.50,207.81 245.74,176.69 248.71,174.05 337.29,174.05 340.26,176.69 340.50,207.81 339.79,234.87 338.60,248.41 336.05,261.94 330.52,275.47 326.01,282.23 320.91,289.00" fill="#F8FBF8" stroke="#005D5B" stroke-width="1.8"/>
+<polyline points="195.50,87.75 249.95,261.94" stroke="#097D77" stroke-width="2" fill="none"/>
+<polyline points="249.95,261.94 258.41,289.00" stroke="#83A7A0" stroke-width="1" stroke-dasharray="3 4" fill="none"/>
+<polyline points="195.50,87.75 337.29,174.05" stroke="#097D77" stroke-width="2" fill="none"/>
+<polyline points="337.29,174.05 472.00,256.04" stroke="#83A7A0" stroke-width="1" stroke-dasharray="3 4" fill="none"/>
+<polyline points="198.87,143.46 252.16,107.32" stroke="#8B9D9E" stroke-width="1.4" fill="none"/>
+<polyline points="210.46,135.60 240.57,115.18" stroke="#B65026" stroke-width="3" fill="none"/>
+<circle cx="210.46" cy="135.60" r="2.5" fill="#B65026" stroke="none" stroke-width="1"/>
+<circle cx="240.57" cy="115.18" r="2.5" fill="#B65026" stroke="none" stroke-width="1"/>
+<circle cx="195.50" cy="87.75" r="5" fill="#182D38" stroke="none" stroke-width="1"/>
+<circle cx="249.95" cy="261.94" r="3.6" fill="#097D77" stroke="white" stroke-width="1"/>
+<circle cx="337.29" cy="174.05" r="3.6" fill="#097D77" stroke="white" stroke-width="1"/>
+<polyline points="293.00,288.00 293.00,164.05" stroke="#005D5B" stroke-width="1.3" stroke-dasharray="4 4" fill="none"/>
+<polyline points="377.00,128.00 352.00,128.00 293.00,168.05" stroke="#8B9D9E" stroke-width="1" fill="none"/>
+<text x="382" y="132" fill="#182D38" font-weight="400" font-size="14" text-anchor="start">Object axis</text>
+<text x="382" y="149" fill="#475E65" font-weight="400" font-size="13" text-anchor="start">(X, Y)</text>
+<polyline points="97.00,94.00 153.00,94.00 187.50,87.75" stroke="#8B9D9E" stroke-width="1.1" fill="none"/>
+<text x="26" y="99" fill="#182D38" font-weight="400" font-size="15" text-anchor="start">Camera</text>
+<polyline points="121.00,147.00 155.00,147.00 207.46,135.60" stroke="#8B9D9E" stroke-width="1.1" fill="none"/>
+<text x="26" y="152" fill="#182D38" font-weight="400" font-size="15" text-anchor="start">Image box</text>
+<text x="26" y="318" fill="#475E65" font-weight="400" font-size="14" text-anchor="start">Plate elevation</text>
+<polyline points="551.00,278.00 931.00,278.00" stroke="#AFBDB9" stroke-width="1.2" fill="none"/>
+<ellipse cx="690.00" cy="278.00" rx="43.31" ry="9.53" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="267.76" rx="51.24" ry="11.27" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="257.51" rx="58.24" ry="12.81" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="237.03" rx="66.81" ry="14.70" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="216.54" rx="70.77" ry="15.57" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="196.05" rx="72.61" ry="15.98" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="155.08" rx="73.72" ry="16.22" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="107.96" rx="73.35" ry="16.14" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<ellipse cx="690.00" cy="103.97" rx="68.74" ry="15.12" stroke="#70A29A" stroke-width="1.45" fill="none"/>
+<polyline points="646.69,278.00 638.76,267.76 631.76,257.51 623.19,237.03 619.23,216.54 617.39,196.05 616.28,155.08 616.65,107.96 621.26,103.97" stroke="#005D5B" stroke-width="1.8" fill="none"/>
+<polyline points="733.31,278.00 741.24,267.76 748.24,257.51 756.81,237.03 760.77,216.54 762.61,196.05 763.72,155.08 763.35,107.96 758.74,103.97" stroke="#005D5B" stroke-width="1.8" fill="none"/>
+<ellipse cx="690.00" cy="103.97" rx="68.74" ry="15.12" stroke="#005D5B" stroke-width="1.7" fill="#EFF7F4"/>
+<polyline points="690.00,280.00 690.00,87.97" stroke="#097D77" stroke-width="1.25" stroke-dasharray="4 4" fill="none"/>
+<circle cx="690.00" cy="190.98" r="4.4" fill="#B65026" stroke="white" stroke-width="1.2"/>
+<polyline points="697.00,190.98 820.00,190.98" stroke="#B65026" stroke-width="1.1" stroke-dasharray="4 4" fill="none"/>
+<polyline points="811.00,190.98 811.00,278.00" stroke="#8B9D9E" stroke-width="1.3" fill="none"/>
+<polyline points="806.00,190.98 816.00,190.98" stroke="#8B9D9E" stroke-width="1.3" fill="none"/>
+<polyline points="806.00,278.00 816.00,278.00" stroke="#8B9D9E" stroke-width="1.3" fill="none"/>
+<text x="829" y="195.9842408301904" fill="#182D38" font-weight="700" font-size="16" text-anchor="start">Centre</text>
+<text x="829" y="239.4921204150952" fill="#475E65" font-weight="400" font-size="14" text-anchor="start">½ height</text>
+<text x="524" y="318" fill="#182D38" font-weight="400" font-size="15" text-anchor="start">World Z = plate elevation + ½ object height</text>
+</g></svg>

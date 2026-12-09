@@ -1,0 +1,136 @@
+{
+  "simulator": "NVIDIA Isaac Sim 6.1.0",
+  "world_units": "metres",
+  "time_base": "simulation seconds from the start of each run",
+  "action": "/object_tracking",
+  "overview_camera": {
+    "eye_world_m": [
+      0.16,
+      1.05,
+      1.19
+    ],
+    "look_at_world_m": [
+      0.28,
+      -0.024,
+      0.091
+    ],
+    "up_world": [
+      0,
+      0,
+      1
+    ],
+    "focal_length_mm": 36.0,
+    "horizontal_aperture_mm": 20.955,
+    "render_pixels": [
+      1280,
+      864
+    ],
+    "published_crop_xyxy": [
+      32,
+      22,
+      1216,
+      842
+    ]
+  },
+  "runs": {
+    "tea_cup": {
+      "action_result": "Picked and lifted tea_cup.",
+      "estimated_resting_centre_world_m": [
+        0.475694,
+        -0.219003,
+        0.047804
+      ],
+      "observed_vertical_displacement_m": 0.1005,
+      "overview_stamps_s": {
+        "acquire": 13.502,
+        "hover": 14.318,
+        "grasp": 16.202,
+        "lift": 17.718
+      },
+      "wrist_stamp_s": 13.552,
+      "wrist_box_cx_cy_width_height_normalised": [
+        0.51709,
+        0.624023,
+        0.462891,
+        0.720703
+      ],
+      "selected_detection_score": 0.9551,
+      "grasp_closeup_stamp_s": 16.418
+    },
+    "soap_dispenser": {
+      "action_result": "Picked and lifted soap_dispenser.",
+      "estimated_resting_centre_world_m": [
+        0.502761,
+        0.069391,
+        0.040999
+      ],
+      "observed_vertical_displacement_m": 0.1003,
+      "overview_stamps_s": {
+        "acquire": 12.568,
+        "hover": 13.168,
+        "grasp": 15.868,
+        "lift": 17.285
+      },
+      "wrist_stamp_s": 12.535,
+      "wrist_box_cx_cy_width_height_normalised": [
+        0.442188,
+        0.717813,
+        0.27675,
+        0.477292
+      ],
+      "selected_detection_score": 0.5987,
+      "grasp_closeup_stamp_s": 16.068
+    },
+    "orange_fruit": {
+      "action_result": "Picked and lifted orange_fruit.",
+      "estimated_resting_centre_world_m": [
+        0.256772,
+        -0.167011,
+        0.041024
+      ],
+      "observed_vertical_displacement_m": 0.1004,
+      "overview_stamps_s": {
+        "acquire": 14.168,
+        "hover": 18.618,
+        "grasp": 21.518,
+        "lift": 23.285
+      },
+      "wrist_stamp_s": 18.468,
+      "wrist_box_cx_cy_width_height_normalised": [
+        0.492578,
+        0.699479,
+        0.517188,
+        0.597917
+      ],
+      "selected_detection_score": 0.9727,
+      "grasp_closeup_stamp_s": 21.752,
+      "starting_view": "The wrist started over a survey tile on the plate. The displayed wrist frame was captured during approach."
+    },
+    "red_apple": {
+      "action_result": "Picked and lifted red_apple.",
+      "estimated_resting_centre_world_m": [
+        0.319819,
+        0.071837,
+        0.050849
+      ],
+      "observed_vertical_displacement_m": 0.1007,
+      "overview_stamps_s": {
+        "acquire": 17.168,
+        "hover": 17.668,
+        "grasp": 20.685,
+        "lift": 22.352
+      },
+      "wrist_stamp_s": 17.117999998,
+      "wrist_box_cx_cy_width_height_normalised": [
+        0.398828,
+        0.459896,
+        0.401562,
+        0.548958
+      ],
+      "selected_detection_score": 0.96,
+      "grasp_closeup_stamp_s": 20.935
+    }
+  },
+  "isaac_build": "6.1.0-rc.26+release.49347.2d230af4.gl",
+  "measurement": "Vertical displacement is the change in observed object height from hover to the verified lift. Scene observations and external cameras are used for documentation."
+}
