@@ -6,7 +6,6 @@ physical grasps, and scene-object publishers. Isaac APIs load after SimulationAp
 """
 import argparse
 import asyncio
-import copy
 import json
 import math
 import os
@@ -1032,11 +1031,10 @@ class ScenePosePublisher:
     def on_init(self):
         self._node = None
         self._context = None
+        self._executor = None
         self._last_time = None
         self._error = None
         self._meshes = None
-        self._executor = None
-        self._pose_message = self._pose_received = None
 
     def _start_ros(self):
         # The existing FR3 autostart enables ROS before starting playback.
@@ -1045,7 +1043,6 @@ class ScenePosePublisher:
         from geometry_msgs.msg import Pose, PoseArray
         from rclpy.context import Context
         from rclpy.executors import SingleThreadedExecutor
-        from rclpy.qos import qos_profile_sensor_data
         from rclpy.signals import SignalHandlerOptions
         from std_msgs.msg import Float64MultiArray, MultiArrayDimension, String
         from visualization_msgs.msg import MarkerArray
@@ -1061,8 +1058,6 @@ class ScenePosePublisher:
             self._node = rclpy.create_node("scene_pose_publisher", namespace="/fr3", context=self._context)
             self._executor = SingleThreadedExecutor(context=self._context)
             self._executor.add_node(self._node)
-            topic = SETTINGS['scene_objects']['pose_topic']
-            self._node.create_subscription(PoseArray, topic, self._receive_object_poses, qos_profile_sensor_data)
             self._object_names_pub = self._node.create_publisher(String, "object_names", 1)
             self._object_pub = self._node.create_publisher(PoseArray, "object_poses", 1)
             self._object_box_pub = self._node.create_publisher(PoseArray, "object_box_poses", 1)
@@ -1077,36 +1072,6 @@ class ScenePosePublisher:
               "/fr3/object_box_poses, /fr3/object_grasp_poses, "
               "/fr3/object_dimensions and /fr3/object_meshes "
               "(world frame, metres).", flush=True)
-        print(f"OBJECT GEOMETRY: waiting for world object poses on {topic}.", flush=True)
-
-    def _receive_object_poses(self, message):
-        count = len(SETTINGS['scene_objects']['paths'])
-        if message.header.frame_id != 'world' or len(message.poses) != count:
-            self._pose_message = self._pose_received = None
-            self._node.get_logger().warning('Object geometry requires world poses in /fr3/object_names order.')
-            return
-        if self._pose_message is None or message.header.stamp != self._pose_message.header.stamp:
-            self._pose_received = time.monotonic()
-        self._pose_message = message
-
-    def _selected_object_poses(self, header):
-        result = self._PoseArray()
-        result.header = copy.deepcopy(self._pose_message.header if self._pose_message else header)
-        fresh = self._pose_message is not None and time.monotonic()-self._pose_received <= 2.
-        for index in range(len(SETTINGS['scene_objects']['paths'])):
-            values = np.full(7, np.nan)
-            if fresh:
-                source = self._pose_message.poses[index]
-                p, q = source.position, source.orientation
-                candidate = np.array([p.x, p.y, p.z, q.x, q.y, q.z, q.w])
-                length = np.linalg.norm(candidate[3:])
-                if np.isfinite(candidate).all() and math.isfinite(length) and length > 1e-12:
-                    values = np.r_[candidate[:3], normalize_quaternion(candidate[3:])]
-            pose = self._Pose()
-            pose.position.x, pose.position.y, pose.position.z = map(float, values[:3])
-            pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w = map(float, values[3:])
-            result.poses.append(pose)
-        return result
 
     def _read_object(self, path, xforms, bounds, meters_per_unit):
         prim = self.stage.GetPrimAtPath(path)
@@ -1170,15 +1135,8 @@ class ScenePosePublisher:
                 poses.poses.append(pose)
                 boxes.poses.append(box_pose)
                 dimensions.data.extend(size)
-            # Ground truth is independent of the selected planning pose. Publish
-            # it first so localisation can relay it without a startup dependency.
-            names = self._String(data=json.dumps([path.name for path in objects]))
-            self._object_names_pub.publish(names)
-            self._object_pub.publish(poses)
-            self._executor.spin_once(timeout_sec=0)
-            selected = self._selected_object_poses(poses.header)
             grasps = self._PoseArray()
-            grasps.header = boxes.header = selected.header
+            grasps.header = poses.header
             for index, path in enumerate(objects):
                 root = self.stage.GetPrimAtPath(path)
                 inverse = xforms.GetLocalToWorldTransform(root).RemoveScaleShear().GetInverse()
@@ -1186,37 +1144,30 @@ class ScenePosePublisher:
                 if path.name == 'tea_cup' and not source:
                     raise ValueError(f"Missing source mesh for grasp target {path}")
                 # Remove USD world placement, retaining all local model offsets
-                # and scale. The subscribed pose provides the new placement.
+                # and scale for the local grasp model.
                 local = np.array(xforms.GetLocalToWorldTransform(source if source else root) * inverse)
                 local[:, :3] *= units
                 p = boxes.poses[index].position
                 center = np.asarray(inverse.Transform(Gf.Vec3d(p.x/units, p.y/units, p.z/units))) * units
-                p, q = selected.poses[index].position, selected.poses[index].orientation
+                p, q = poses.poses[index].position, poses.poses[index].orientation
                 values = np.array([p.x, p.y, p.z, q.x, q.y, q.z, q.w])
-                if np.isfinite(values).all():
-                    profile = SETTINGS.get("objects", {}).get(path.name)
-                    center, target = place_object_geometry(path.name, local, center, values, profile)
-                else:
-                    center, target = np.full(3, np.nan), np.full(7, np.nan)
-                box = boxes.poses[index]
-                box.position.x, box.position.y, box.position.z = map(float, center)
-                box.orientation = copy.deepcopy(q)
+                profile = SETTINGS.get("objects", {}).get(path.name)
+                _, target = place_object_geometry(path.name, local, center, values, profile)
                 grasp = self._Pose()
                 grasp.position.x, grasp.position.y, grasp.position.z = map(float, target[:3])
                 grasp.orientation.x, grasp.orientation.y, grasp.orientation.z, grasp.orientation.w = map(float, target[3:])
                 grasps.poses.append(grasp)
             # Cached low-poly proxies are small enough to accompany every pose.
-            meshes = self._meshes.message(objects, selected, xforms, units)
-            for marker, grasp in zip(meshes.markers, grasps.poses):
-                marker.action = marker.ADD if math.isfinite(grasp.position.x) else marker.DELETE
-                if marker.action == marker.DELETE:
-                    marker.pose = self._Pose()
-                    marker.pose.orientation.w = 1.
+            meshes = self._meshes.message(objects, poses, xforms, units)
             # All arrays share the relationship order and are validated before publishing.
+            names = self._String(data=json.dumps([path.name for path in objects]))
+            self._object_names_pub.publish(names)
+            self._object_pub.publish(poses)
             self._object_box_pub.publish(boxes)
             self._grasp_pub.publish(grasps)
             self._object_dimensions_pub.publish(dimensions)
             self._mesh_pub.publish(meshes)
+            self._executor.spin_once(timeout_sec=0)  # Serve standard ROS node requests.
             self._last_time = now
             self._error = None
         except Exception as exc:
@@ -1226,7 +1177,6 @@ class ScenePosePublisher:
 
     def on_stop(self):
         self._last_time = None
-        self._pose_message = self._pose_received = None
 
     def on_destroy(self):
         if self._executor is not None:
@@ -1827,7 +1777,7 @@ def _default_config():
     return Path(__file__).absolute().parents[2] / "share" / "fr3_isaac" / "config" / "bringup.yaml"
 
 
-def _load_settings(config_path, scene_override=None, default_object_config=None):
+def _load_settings(config_path, default_object_config=None):
     """Resolve paths once, before starting Kit or modifying any USD stage."""
     import yaml
 
@@ -1864,11 +1814,23 @@ def _load_settings(config_path, scene_override=None, default_object_config=None)
     if not settings.get("grasp_forces"):
         raise ValueError("Bringup requires object_config or grasp_forces")
 
-    # A command-line scene path is relative to the caller's working directory.
-    scene = Path(scene_override).expanduser().resolve(strict=True) if scene_override else resolve(settings["scene"])
+    scene = resolve(settings["scene"])
     controller_path = resolve(settings["controller_config"])
     with controller_path.open() as stream:
         controllers = yaml.safe_load(stream)
+    # Older custom ros2_control files have no target follower section.
+    motion_config = controllers
+    if "/target_following" not in controllers:
+        with _default_config().with_name("controllers.yaml").open() as stream:
+            motion_config = yaml.safe_load(stream)
+    limits = motion_config.get("/target_following", {}).get("ros__parameters", {})
+    settings["target_following"] = {}
+    for name in ("max_speed", "max_acceleration"):
+        value = limits.get(name)
+        if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"/target_following.{name} must be finite and positive")
+        settings["target_following"][name] = float(value)
+
     expected = {"joint_state_broadcaster", *ARM_CONTROLLERS.values(), "gripper_controller"}
     startup = settings["startup"]
     loaded = startup["active_controllers"] + startup["inactive_controllers"]
@@ -1890,9 +1852,6 @@ def _load_settings(config_path, scene_override=None, default_object_config=None)
         raise ValueError("FR3 ros2_control requires CPU physics")
     if not settings["scene_objects"]["paths"]:
         raise ValueError("scene_objects.paths must contain at least one USD prim path")
-    topic = settings['scene_objects'].setdefault('pose_topic', '/isaac_camera/object_poses')
-    if not isinstance(topic, str) or not topic.startswith('/'):
-        raise ValueError('scene_objects.pose_topic must be an absolute ROS topic')
     CartesianImpedanceController._make_law(settings["cartesian_impedance"])
     SETTINGS = settings
     CONTROLLER_CONFIG = str(controller_path)
@@ -1906,7 +1865,7 @@ def _run_simulation(args):
 
     global carb, Gf, PhysicsSchemaTools, Sdf, Tf, Usd, UsdGeom, UsdPhysics, UsdUtils
     global _cartesian
-    scene_path = _load_settings(args.config, args.scene, args.default_object_config)
+    scene_path = _load_settings(args.config, args.default_object_config)
     pose_config = args.realsense_camera_pose_config or _default_config().with_name("realsense_camera_poses.yaml")
     camera_mounts = load_realsense_camera_mounts(pose_config, args.realsense_camera_pose)
     startup = SETTINGS["startup"]
@@ -1917,27 +1876,20 @@ def _run_simulation(args):
     active.add(ARM_CONTROLLERS[initial_mode])
     startup["active_controllers"] = [name for name in loaded if name in active]
     startup["inactive_controllers"] = [name for name in loaded if name not in active]
-    pose_topic = getattr(args, 'object_pose_topic', None)
     follower = start_following = None
     if args.controller == "cartesian":
         from follow_target import TargetFollower, move_home
-
-        pose_topic = pose_topic or '/fr3/object_poses'
 
         async def start_following(stage, controller):
             nonlocal follower
             await move_home(stage, str(Path(__file__).absolute()))
             follower = TargetFollower(stage, controller, normalize_quaternion, _rotation,
-                                      max_speed=args.max_speed, max_acceleration=args.max_acceleration)
+                                      **SETTINGS["target_following"])
 
-    if pose_topic:
-        if not pose_topic.startswith('/'):
-            raise ValueError('--object-pose-topic must be an absolute ROS topic')
-        SETTINGS['scene_objects']['pose_topic'] = pose_topic
     from isaacsim import SimulationApp
 
     simulation_app = SimulationApp({
-        "headless": args.headless,
+        "headless": False,
         "extra_args": ["--/app/asyncRendering=false", "--/app/asyncRenderingLowLatency=false",
                        "--/exts/isaacsim.core.throttling/enable_async=false"],
     })
@@ -2060,17 +2012,11 @@ def main():
     bringup = sub.add_parser("bringup", help="Open Isaac Sim and start the complete FR3 scene")
     bringup.add_argument("--config", default=str(_default_config()), help="Bringup YAML path")
     bringup.add_argument("--default-object-config", help="Installed RGB tracking object catalog")
-    bringup.add_argument("--scene", help="Override the configured USD scene")
-    bringup.add_argument("--realsense-camera-pose", choices=("current", "optimal", "optimal1", "optimal2"),
-                         default="current")
+    bringup.add_argument("--realsense-camera-pose", choices=("optimal", "optimal2"), default="optimal")
     bringup.add_argument("--realsense-camera-pose-config",
                          help="Override the RealSense wrist mount presets YAML")
-    bringup.add_argument("--object-pose-topic", help="World-frame object PoseArray for planning meshes and grasps")
-    bringup.add_argument("--headless", action="store_true", help="Run without a GUI")
     bringup.add_argument("--controller", choices=ARM_CONTROLLERS, default="effort",
                          help="Arm controller. Cartesian mode homes the arm and creates a draggable target.")
-    bringup.add_argument("--max-speed", type=float, default=.35, help="Target reference speed limit in m/s")
-    bringup.add_argument("--max-acceleration", type=float, default=.8, help="Target reference acceleration limit in m/s²")
     bringup.add_argument("--run-seconds", type=float, help="Exit after this many wall seconds following startup (smoke test)")
     move = sub.add_parser("move", help="Move the seven arm joints; optionally command the gripper")
     move.add_argument("q", type=float, nargs=7, help="Seven arm angles, in radians")
@@ -2083,8 +2029,6 @@ def main():
     grip.add_argument("target", nargs="?", default="state", help="state, open, close, or opening in metres")
     grip.add_argument("--seconds", type=float, default=5., help="Minimum trajectory duration (at least 3 s)")
     args = parser.parse_args()
-    if args.command == "bringup" and args.realsense_camera_pose == "optimal1":
-        args.realsense_camera_pose = "optimal"
     if args.command == "gripper" and args.target != "state":
         try:
             args.target = gripper_target(args.target)
@@ -2093,10 +2037,6 @@ def main():
     if args.command == "bringup" and args.run_seconds is not None:
         if not math.isfinite(args.run_seconds) or args.run_seconds <= 0:
             parser.error("--run-seconds must be finite and positive")
-    if args.command == "bringup" and args.controller == "cartesian":
-        for name, value in (("--max-speed", args.max_speed), ("--max-acceleration", args.max_acceleration)):
-            if not math.isfinite(value) or value <= 0:
-                parser.error(f"{name} must be finite and positive")
     try:
         _run_simulation(args) if args.command == "bringup" else execute(args)
     except KeyboardInterrupt:

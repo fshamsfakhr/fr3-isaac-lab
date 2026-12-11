@@ -28,8 +28,7 @@ def configure():
     for path in CAMERAS.values():
         if not stage.GetPrimAtPath(path):
             raise RuntimeError(f"Missing attached camera: {path}")
-    # Read the saved root separately: persist only the new sublayer reference,
-    # preserving unsaved live scene edits and the independent F2G camera.
+    # Add the sublayer to the saved root without persisting unsaved stage edits.
     saved_root = Sdf.Layer.OpenAsAnonymous(root.realPath)
     layer = Sdf.Layer.FindOrOpen(str(layer_path)) or Sdf.Layer.CreateNew(str(layer_path))
     if relative_path not in root.subLayerPaths:

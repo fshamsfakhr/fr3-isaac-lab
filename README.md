@@ -89,37 +89,24 @@ source install/setup.bash
 ros2 launch fr3_isaac fr3.launch.py
 ```
 
-Append options as `name:=value`. This example starts both wrist cameras in headless mode.
+The default wrist pose centres the primary camera at hover. This command adds the opposing wrist camera.
 
 ```bash
-ros2 launch fr3_isaac fr3.launch.py realsense_camera_pose:=optimal2 headless:=true
+ros2 launch fr3_isaac fr3.launch.py realsense_camera_pose:=optimal2
 ```
 
 <details>
-<summary>All 18 launch arguments, defaults and uses</summary>
+<summary>Launch arguments</summary>
 
-| Argument | Accepted values or form | Default and purpose |
-| --- | --- | --- |
-| `controller` | `cartesian`, `effort`, `position` | `cartesian` starts impedance control and the RGB tracking action. `effort` and `position` select joint control. F2G defaults to `effort`. |
-| `realsense_camera_pose` | `current`, `optimal`, `optimal1`, `optimal2` | `current` uses the original mount. `optimal` centres the primary view at hover. `optimal1` aliases `optimal`. `optimal2` adds an opposing wrist camera. Defaults to `optimal` in Cartesian mode and `current` in joint modes. |
-| `clair_pose` | Same camera presets | Legacy name for `realsense_camera_pose`. If supplying both, select the same preset. |
-| `headless` | `true`, `false` | Default `false` opens the Isaac Sim window. Use `true` for unattended runs. |
-| `display` | `true`, `false`, or omit | Show or hide the wrist RGB preview. Omit to use the tracking YAML setting in GUI mode or hide the preview in headless mode. |
-| `max_speed` | Positive finite number, m/s | Cartesian target speed limit in simulation time. Default `0.35`. |
-| `max_acceleration` | Positive finite number, m/s² | Cartesian target acceleration limit in simulation time. Default `0.8`. |
-| `params_file` | Path to a ROS parameter YAML | Tracker settings, including YOLO weights and confidence. Defaults to `rgb_tracking/config/tracking.yaml`. |
-| `python` | Path to a Python executable | Interpreter for RGB tracking and YOLO. Default `~/yolo_home/.venv/bin/python`. |
-| `isaac_sim_path` | Path to the Isaac Sim directory | Directory containing `python.sh`. Defaults to `$ISAAC_SIM_PATH` when set, otherwise `~/isaacsim`. |
-| `config` | Path to a bringup YAML | Simulator, scene and controller configuration. Defaults to `fr3_isaac/config/bringup.yaml`. |
-| `scene` | Path to a USD scene | Overrides the scene in the bringup YAML. The packaged default is `living_lab.usd`. |
-| `object_pose_topic` | Absolute ROS topic, e.g. `/fr3/object_poses` | World-frame `geometry_msgs/PoseArray` for planning meshes and grasps. Defaults to `/fr3/object_poses` in Cartesian mode and the bringup YAML topic in joint modes (shipped as `/isaac_camera/object_poses`). |
-| `ros_domain_id` | Integer, e.g. `7` | DDS domain. Defaults to `$ROS_DOMAIN_ID` or `0`. Set the same `ROS_DOMAIN_ID` in the goal terminal. |
-| `f2g` | `true`, `false` | Default `false`. Use `true` with the separately installed `f2g` package and an `effort` or `position` controller to start the F2G camera client. |
-| `segmenter` | `isaac`, `sam`, `yolo` | Mask source for F2G. `isaac` uses simulated instance masks (default). `sam` and `yolo` require `sam2_segmentation` and `yolo_segmentation`, respectively. |
-| `segmenter_params_file` | Path to a ROS parameter YAML | Overrides the selected F2G segmenter’s packaged `sam2.yaml` or `yolo.yaml`. |
-| `segmenter_display` | `true`, `false` | Show the F2G SAM or YOLO mask window. Default `true`. |
-
-To inspect the arguments in your installed version, run `ros2 launch fr3_isaac fr3.launch.py --show-args`.
+| Argument | Values and purpose |
+| --- | --- |
+| `controller` | `cartesian` (default) starts impedance control and the RGB tracking action. `effort` and `position` select joint control. |
+| `realsense_camera_pose` | `optimal` (default) uses one wrist camera. `optimal2` adds a second wrist camera on the opposite side of the hand. |
+| `display` | `true` shows the wrist RGB preview and `false` hides it. Defaults to the tracking YAML setting. |
+| `params_file` | Path to the YOLO tracking parameters. Defaults to the packaged `tracking.yaml`. |
+| `python` | Python executable for YOLO. Defaults to `~/yolo_home/.venv/bin/python`. |
+| `isaac_sim_path` | Isaac Sim directory containing `python.sh`. Defaults to `$ISAAC_SIM_PATH` or `~/isaacsim`. |
+| `config` | Simulator bringup YAML, including the scene path. Defaults to the packaged `bringup.yaml`. |
 
 </details>
 
@@ -139,8 +126,9 @@ Omit `pick: true` to stop at hover. The action returns the estimated centre of t
 | --- | --- |
 | [Object catalogue](src/rgb_tracking/config/tabletop_objects.yaml) | Default target, plate elevation, object heights and radii, grasp heights, force per finger, simulation mass and friction. |
 | [Tracking parameters](src/rgb_tracking/config/tracking.yaml) | RGB and camera-info topics, weights, confidence, timeout and preview. Load a custom file with `params_file:=/path/to/tracking.yaml`. |
-| [Wrist camera mounts](src/fr3_isaac/config/realsense_camera_poses.yaml) | Camera-to-hand poses. Cartesian tracking uses `realsense_camera_pose:=optimal` by default. |
+| [Wrist camera mounts](src/fr3_isaac/config/realsense_camera_poses.yaml) | Mounts for the `optimal` and `optimal2` presets. |
+| [Controller settings](src/fr3_isaac/config/controllers.yaml) | Cartesian target speed and acceleration under `/target_following`, in m/s and m/s². |
 
-Use `headless:=true` for unattended runs or `display:=false` to hide the wrist preview. [Additional controller and launch options](src/fr3_isaac/README.md)
+[Manual control and ROS topics](src/fr3_isaac/README.md)
 
 Project code is licensed under [Apache 2.0](LICENSE). Third-party assets and dependencies retain their own licences.

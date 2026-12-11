@@ -32,6 +32,8 @@ def _read_pose(pose, preset):
 
 
 def load_realsense_camera_mounts(config_path, preset):
+    if preset not in ("optimal", "optimal2"):
+        raise ValueError(f"Unknown RealSense preset {preset!r}. Choose optimal or optimal2.")
     with Path(config_path).expanduser().open() as stream:
         presets = yaml.safe_load(stream)
     if not isinstance(presets, dict) or not isinstance(presets.get(preset), dict):
@@ -71,8 +73,6 @@ def apply_realsense_camera_mounts(stage, robot_path, preset, mounts):
 
     hand_path = robot_path + "/fr3_hand/"
     primary = stage.GetPrimAtPath(hand_path + "rsd455")
-    if not primary and preset == "current":
-        return  # Alternate scenes can omit the wrist sensor.
     if not primary:
         raise ValueError(f"The RealSense mount is missing from the scene at {hand_path}rsd455")
     with Usd.EditContext(stage, stage.GetSessionLayer()):

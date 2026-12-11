@@ -1,8 +1,4 @@
 # RealSense housing pose relative to fr3_hand. Quaternions are ordered X, Y, Z, W.
-current:
-  translation_m: [-0.058, 0.0, 0.0]
-  quaternion_xyzw: [0.0, -0.707106781187, 0.0, 0.707106781187]
-
 # Offset the housing to clear the fingers and fit the rim in the image.
 # Aim at the rim center with the vertical TCP at the normal 0.140 m hover.
 optimal: &optimal

@@ -1,4 +1,8 @@
 # Original ros2_control settings. Effort clamps are filled from the USD joint max forces.
+/target_following:
+  ros__parameters:
+    max_speed: 0.35         # Cartesian reference, m/s of simulation time
+    max_acceleration: 0.8   # m/s²
 /fr3/controller_manager:
   ros__parameters:
     update_rate: 1000
